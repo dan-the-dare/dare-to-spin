@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wheel of Fortune - Host Controls</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+<header>
+  <h1>🎡 Wheel of Fortune <small>host controls</small></h1>
+  <div id="conn" class="pill bad">connecting…</div>
+</header>
+<div id="toast"></div>
+
+<main>
+  <section class="col">
+    <div class="card" id="status">
+      <div id="turnline">—</div>
+      <div id="hintline"></div>
+      <div id="answer"></div>
+    </div>
+
+    <div class="card">
+      <h2>Turn</h2>
+      <div class="btnrow">
+        <button id="b-spin" class="big go">🎡 Spin</button>
+        <button id="b-vowel" class="big">Buy vowel ($250)</button>
+        <button id="b-solve" class="big">Solve</button>
+      </div>
+      <div class="btnrow" id="solverow" hidden>
+        <button id="b-right" class="big go">✔ Correct</button>
+        <button id="b-wrong" class="big bad">✘ Incorrect</button>
+      </div>
+      <div class="btnrow small">
+        <button id="b-cancel">Cancel</button>
+        <button id="b-pass">Pass turn</button>
+        <button id="b-undo">↶ Undo</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Letters <small>(or just type on your keyboard)</small></h2>
+      <div id="keypad"></div>
+    </div>
+
+    <div class="card">
+      <h2>Players</h2>
+      <div id="players"></div>
+      <div class="btnrow small">
+        <input id="newname" placeholder="New player name" maxlength="16">
+        <button id="b-addplayer">Add player</button>
+        <button id="b-resetscores">Zero all scores</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Puzzle</h2>
+      <div class="btnrow small">
+        <button id="b-next" class="go">Next puzzle</button>
+        <button id="b-random">Random puzzle</button>
+        <button id="b-showhint">Show hint on screen</button>
+        <button id="b-reveal">Reveal answer</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="card">
+      <h2>Puzzle list <small id="pcount"></small></h2>
+      <textarea id="bulk" rows="5" placeholder="One per line:&#10;Category | PHRASE | optional hint&#10;Phrase | BREAK THE ICE | Start a conversation"></textarea>
+      <div class="btnrow small">
+        <button id="b-bulk" class="go">Add puzzles</button>
+        <label class="filebtn">Import file<input type="file" id="importfile" accept=".txt,.json,.csv" hidden></label>
+        <button id="b-export">Export</button>
+        <button id="b-resetused">Reset “used”</button>
+        <button id="b-delall">Delete all</button>
+      </div>
+      <div id="bulkres"></div>
+      <div id="puzzles"></div>
+    </div>
+
+    <div class="card">
+      <h2>Sound &amp; camera</h2>
+      <div class="formrow"><label>Volume</label><input type="range" id="volume" min="0" max="1" step="0.05">
+        <label><input type="checkbox" id="muted"> mute</label></div>
+      <div class="formrow"><label>Test</label>
+        <select id="sfxsel">
+          <option value="ding">Correct letter</option><option value="buzz">Wrong letter</option>
+          <option value="bankrupt">Bankrupt</option><option value="lose">Lose a turn</option>
+          <option value="vowel">Buy vowel</option><option value="free">Free play</option>
+          <option value="puzzle">New puzzle</option><option value="solve">Solved!</option>
+        </select><button id="b-sfx">Play on display</button></div>
+      <div class="formrow"><label><input type="checkbox" id="camon"> Show my camera on screen</label>
+        <label><input type="checkbox" id="mirror"> mirror</label></div>
+      <div class="formrow"><select id="camsel"><option value="">Default camera</option></select>
+        <button id="b-cams">Detect cameras</button></div>
+      <small class="muted">Or leave this off and add your camera as a source in OBS instead (see README).</small>
+    </div>
+
+    <div class="card">
+      <h2>Wheel</h2>
+      <textarea id="wedges" rows="3"></textarea>
+      <small class="muted">Comma-separated: dollar amounts, BANKRUPT, LOSE, FREE (4–36 wedges)</small>
+      <div class="btnrow small"><button id="b-wedges">Save wheel</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Preview</h2>
+      <div id="preview"><iframe src="/display?mute=1&cam=0" tabindex="-1"></iframe></div>
+    </div>
+  </section>
+</main>
+<script src="/static/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const VOWELS = 'AEIOU';
+  let S = null, spinUntil = 0, spinTimer = null;
+
+  // ---------- api
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+  async function call(url, method, body) {
+    try {
+      const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(j.error || j.detail || 'Error'); return null; }
+      return j;
+    } catch (e) { toast('Server unreachable'); return null; }
+  }
+  const act = (type, args = {}) => call('/api/action', 'POST', { type, ...args });
+
+  // ---------- rendering
+  const guard = (el) => el.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+
+  function render() {
+    const s = S, p = s.players[s.turn], spinning = Date.now() < spinUntil;
+    const wedge = s.wedge != null ? s.wedges[s.wedge] : null;
+    const cashWedge = wedge && s.phase === 'consonant';
+    const label = { idle: 'Add players, then start a puzzle', turn: 'SPIN, buy a vowel, or solve',
+      consonant: s.free ? 'FREE PLAY: call any letter' : `${wedge ? wedge.label : ''} - call a consonant`,
+      vowel: 'Call a vowel', solving: 'Judge the solution', round_over: 'Round over - next puzzle?' }[s.phase];
+    $('turnline').textContent = (p && s.phase !== 'idle' ? `${p.name}: ` : '') + (spinning ? 'wheel spinning…' : label);
+    $('hintline').textContent = s.puzzle_id ? `${s.category}${s.full_hint ? ' - hint: ' + s.full_hint : ''}` : '';
+    $('answer').textContent = s.phrase || '';
+
+    const live = s.phase !== 'idle' && s.phase !== 'round_over';
+    const inTurn = s.phase === 'turn' && !spinning;
+    $('b-spin').disabled = !inTurn;
+    $('b-vowel').disabled = !inTurn || !p || p.round < s.vowel_cost;
+    $('b-solve').disabled = !inTurn;
+    $('solverow').hidden = s.phase !== 'solving';
+    $('b-cancel').disabled = !(s.phase === 'vowel' || s.phase === 'solving');
+    $('b-pass').disabled = !live;
+    $('b-undo').disabled = !s.can_undo;
+    $('b-showhint').disabled = !s.puzzle_id || !s.full_hint;
+    $('b-showhint').textContent = s.hint_visible ? 'Hide hint on screen' : 'Show hint on screen';
+    $('b-reveal').disabled = !live;
+
+    // keypad
+    const phrase = s.phrase || '';
+    const canGuess = (s.phase === 'consonant' || s.phase === 'vowel') && !spinning;
+    $('keypad').innerHTML = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((l) => {
+      const used = s.used.includes(l), isV = VOWELS.includes(l);
+      const ok = canGuess && !used && (s.phase === 'vowel' ? isV : (s.free || !isV));
+      return `<button data-l="${l}" class="${isV ? 'vowel ' : ''}${used ? 'used ' : ''}${used && phrase.includes(l) ? 'hit' : ''}" ${ok ? '' : 'disabled'}>${l}</button>`;
+    }).join('');
+
+    // players
+    if (!guard($('players'))) {
+      $('players').innerHTML = s.players.length
+        ? '<div class="phead"><span></span><span>Name</span><span>Round</span><span>Banked</span></div>' +
+          s.players.map((pl, i) => `<div class="prow${i === s.turn ? ' active' : ''}" data-i="${i}">
+            <span class="dot">${i === s.turn ? '▶' : ''}</span>
+            <input class="pn" value="${esc(pl.name)}" maxlength="16">
+            <input class="pr" type="number" value="${pl.round}"><input class="pt" type="number" value="${pl.total}">
+            <button class="turn" title="Give this player the turn">Turn</button><button class="del" title="Remove">✕</button></div>`).join('')
+        : '<span class="muted">No players yet.</span>';
+    }
+
+    // puzzles
+    $('pcount').textContent = `(${s.puzzles.filter((x) => !x.used).length} unused of ${s.puzzles.length})`;
+    if (!guard($('puzzles'))) {
+      $('puzzles').innerHTML = s.puzzles.map((z) => `<div class="pz${z.used ? ' used' : ''}" data-id="${z.id}">
+        <input type="checkbox" class="used" title="Already used" ${z.used ? 'checked' : ''}>
+        <input class="cat" value="${esc(z.category)}"><input class="phr" value="${esc(z.phrase)}">
+        <input class="hnt" value="${esc(z.hint)}" placeholder="hint">
+        <span><button class="play">Play</button><button class="rm">✕</button></span></div>`).join('');
+    }
+
+    // settings (don't clobber what's being edited)
+    const set = (el, fn) => { if (document.activeElement !== el) fn(el); };
+    set($('volume'), (e) => (e.value = s.settings.volume));
+    $('muted').checked = s.settings.muted;
+    $('camon').checked = s.settings.camera.enabled;
+    $('mirror').checked = s.settings.camera.mirror;
+    set($('wedges'), (e) => (e.value = s.wedge_text));
+    const sel = $('camsel');
+    if (s.settings.camera.device_id && ![...sel.options].some((o) => o.value === s.settings.camera.device_id)) {
+      sel.add(new Option('Saved camera', s.settings.camera.device_id));
+    }
+    sel.value = s.settings.camera.device_id || '';
+  }
+
+  // ---------- websocket
+  function connect() {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=admin`);
+    ws.onopen = () => { $('conn').textContent = 'connected'; $('conn').className = 'pill ok'; };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type !== 'state') return;
+      S = m;
+      spinUntil = Date.now() + m.spin_left * 1000;
+      clearTimeout(spinTimer);
+      if (m.spin_left > 0) spinTimer = setTimeout(render, m.spin_left * 1000 + 50);
+      render();
+    };
+    ws.onclose = () => { $('conn').textContent = 'disconnected'; $('conn').className = 'pill bad'; setTimeout(connect, 1000); };
+  }
+
+  // ---------- events
+  $('b-spin').onclick = () => act('spin');
+  $('b-vowel').onclick = () => act('buy_vowel');
+  $('b-solve').onclick = () => act('solve_start');
+  $('b-right').onclick = () => act('solve_result', { correct: true });
+  $('b-wrong').onclick = () => act('solve_result', { correct: false });
+  $('b-cancel').onclick = () => act('cancel');
+  $('b-pass').onclick = () => act('pass_turn');
+  $('b-undo').onclick = () => act('undo');
+  $('b-next').onclick = () => act('new_puzzle');
+  $('b-random').onclick = () => act('new_puzzle', { random: true });
+  $('b-showhint').onclick = () => act('show_hint', { visible: !S.hint_visible });
+  $('b-reveal').onclick = () => act('reveal_all');
+  $('keypad').onclick = (e) => { const b = e.target.closest('button'); if (b) act('guess', { letter: b.dataset.l }); };
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (/^[a-z]$/i.test(e.key)) act('guess', { letter: e.key });
+  });
+
+  $('b-addplayer').onclick = async () => { if (await act('add_player', { name: $('newname').value })) $('newname').value = ''; };
+  $('newname').onkeydown = (e) => { if (e.key === 'Enter') $('b-addplayer').click(); };
+  $('b-resetscores').onclick = () => act('reset_scores');
+  $('players').onchange = (e) => {
+    const row = e.target.closest('.prow'); if (!row) return;
+    const i = +row.dataset.i;
+    if (e.target.classList.contains('pn')) act('rename_player', { index: i, name: e.target.value });
+    else if (e.target.classList.contains('pr')) act('set_score', { index: i, round: +e.target.value || 0 });
+    else if (e.target.classList.contains('pt')) act('set_score', { index: i, total: +e.target.value || 0 });
+  };
+  $('players').onclick = (e) => {
+    const row = e.target.closest('.prow'); if (!row) return;
+    if (e.target.classList.contains('turn')) act('set_turn', { index: +row.dataset.i });
+    if (e.target.classList.contains('del')) act('remove_player', { index: +row.dataset.i });
+  };
+
+  // puzzles
+  $('b-bulk').onclick = async () => {
+    const r = await call('/api/puzzles/bulk', 'POST', { text: $('bulk').value });
+    if (!r) return;
+    $('bulkres').textContent = r.errors.join('\n');
+    if (r.added) { $('bulk').value = ''; toast(`Added ${r.added} puzzle${r.added > 1 ? 's' : ''}`); $('toast').style.background = 'var(--go)'; setTimeout(() => ($('toast').style.background = ''), 3200); }
+  };
+  $('importfile').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    let text = await f.text();
+    try {
+      const j = JSON.parse(text);
+      const list = Array.isArray(j) ? j : j.puzzles || [];
+      text = list.map((x) => [x.category || 'Phrase', x.phrase, x.hint || ''].join(' | ')).join('\n');
+    } catch (_) { /* plain text */ }
+    $('bulk').value = text; e.target.value = '';
+    $('b-bulk').click();
+  };
+  $('b-export').onclick = async () => {
+    const r = await call('/api/puzzles/export', 'GET'); if (!r) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([r.text], { type: 'text/plain' }));
+    a.download = 'puzzles.txt'; a.click();
+  };
+  $('b-resetused').onclick = () => call('/api/puzzles/reset_used', 'POST');
+  $('b-delall').onclick = () => {
+    if ($('b-delall').dataset.armed) { call('/api/puzzles/delete_all', 'POST'); $('b-delall').textContent = 'Delete all'; delete $('b-delall').dataset.armed; }
+    else { $('b-delall').dataset.armed = 1; $('b-delall').textContent = 'Click again to confirm'; setTimeout(() => { $('b-delall').textContent = 'Delete all'; delete $('b-delall').dataset.armed; }, 3000); }
+  };
+  $('puzzles').onchange = (e) => {
+    const row = e.target.closest('.pz'); if (!row) return;
+    const id = row.dataset.id, c = e.target.classList;
+    const field = c.contains('used') ? ['used', e.target.checked] : c.contains('cat') ? ['category', e.target.value]
+      : c.contains('phr') ? ['phrase', e.target.value] : c.contains('hnt') ? ['hint', e.target.value] : null;
+    if (field) call(`/api/puzzles/${id}`, 'PUT', { [field[0]]: field[1] }).then((r) => { if (!r) render(); });
+  };
+  $('puzzles').onclick = (e) => {
+    const row = e.target.closest('.pz'); if (!row) return;
+    if (e.target.classList.contains('play')) act('new_puzzle', { id: row.dataset.id });
+    if (e.target.classList.contains('rm')) call(`/api/puzzles/${row.dataset.id}`, 'DELETE');
+  };
+
+  // settings
+  const cam = () => ({ enabled: $('camon').checked, mirror: $('mirror').checked, device_id: $('camsel').value });
+  $('volume').oninput = () => act('set_settings', { volume: +$('volume').value });
+  $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
+  $('camon').onchange = $('mirror').onchange = $('camsel').onchange = () => act('set_settings', { camera: cam() });
+  $('b-sfx').onclick = () => act('sfx', { name: $('sfxsel').value });
+  $('b-wedges').onclick = () => act('set_wedges', { text: $('wedges').value }).then((r) => r && toast('Wheel saved'));
+  $('b-cams').onclick = async () => {
+    try {
+      const tmp = await navigator.mediaDevices.getUserMedia({ video: true });
+      tmp.getTracks().forEach((t) => t.stop());   // release so the display page can use it
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      const sel = $('camsel'); sel.innerHTML = '<option value="">Default camera</option>';
+      devs.forEach((d, i) => sel.add(new Option(d.label || `Camera ${i + 1}`, d.deviceId)));
+      toast(`Found ${devs.length} camera(s) - pick one`);
+    } catch (e) { toast('Camera access blocked: ' + e.message); }
+  };
+
+  // preview scaling
+  function fitPreview() { const p = $('preview'); p.firstElementChild.style.transform = `scale(${p.clientWidth / 1280})`; }
+  addEventListener('resize', fitPreview); fitPreview();
+
+  connect();
+})();

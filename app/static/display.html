@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wheel of Fortune - Display</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/display.css">
+</head>
+<body>
+<div id="stage">
+  <div id="board"></div>
+  <div id="category"><div id="cat">&nbsp;</div><div id="hint"></div></div>
+  <div id="players"></div>
+  <div id="camslot">
+    <video id="cam" autoplay muted playsinline></video>
+    <div id="logo"><span>WHEEL</span><small>OF</small><span>FORTUNE</span></div>
+  </div>
+  <canvas id="wheel" width="380" height="380"></canvas>
+  <div id="msg"></div>
+</div>
+<div id="gate">Click anywhere to enable sound</div>
+<script src="/static/sfx.js"></script>
+<script src="/static/display.js"></script>
+</body>
+</html>

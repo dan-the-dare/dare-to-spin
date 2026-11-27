@@ -1,0 +1,236 @@
+(() => {
+  const q = new URLSearchParams(location.search);
+  const NO_CAM = q.get('cam') === '0';
+  const FORCE_MUTE = q.get('mute') === '1';
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage');
+
+  // ---------- scale 1280x720 stage to the window (OBS at 1280x720 => 1:1)
+  function fit() {
+    const s = Math.min(innerWidth / 1280, innerHeight / 720);
+    stage.style.transform = `scale(${s})`;
+    stage.style.left = (innerWidth - 1280 * s) / 2 + 'px';
+    stage.style.top = (innerHeight - 720 * s) / 2 + 'px';
+  }
+  addEventListener('resize', fit); fit();
+
+  // ---------- audio gate (browsers block autoplay; OBS browser source allows it)
+  const gate = $('gate');
+  function checkGate() { gate.classList.toggle('hide', FORCE_MUTE || SFX.ctx.state === 'running'); }
+  SFX.ctx.onstatechange = checkGate;
+  gate.addEventListener('click', () => SFX.ctx.resume().then(checkGate));
+  addEventListener('pointerdown', () => SFX.ctx.resume());
+  setTimeout(checkGate, 300);
+
+  // ---------- wheel
+  const canvas = $('wheel'), cx = canvas.getContext('2d');
+  const CX = 190, CY = 206, R = 168, TAU = Math.PI * 2;
+  const PALETTE = ['#e8352f', '#f5c518', '#2b78e4', '#2fb257', '#ee7d1a', '#9b4fd6', '#18b5c9', '#e65c9c'];
+  let wedges = [];
+  let rot = 0;                       // current wheel rotation (radians, clockwise)
+  let anim = null;                   // {from,to,t0,dur}
+  let flap = 0;                      // last tick time for pointer wiggle
+  let lastIdx = 0;
+
+  const wedgeIdxAt = (r) => {
+    if (!wedges.length) return 0;
+    const w = TAU / wedges.length;
+    return Math.floor((((-r) % TAU) + TAU) % TAU / w) % wedges.length;
+  };
+
+  function wedgeStyle(w, i) {
+    if (w.type === 'bankrupt') return ['#111', '#fff'];
+    if (w.type === 'lose') return ['#f4f4f4', '#111'];
+    if (w.type === 'free') return ['#8a3ffc', '#fff'];
+    const c = PALETTE[i % PALETTE.length];
+    return [c, c === '#f5c518' ? '#111' : '#fff'];
+  }
+
+  function drawWheel(now) {
+    cx.clearRect(0, 0, canvas.width, canvas.height);
+    const n = wedges.length || 24, w = TAU / n;
+    cx.save();
+    cx.translate(CX, CY);
+    // rim
+    cx.beginPath(); cx.arc(0, 0, R + 9, 0, TAU); cx.fillStyle = '#f2c230'; cx.fill();
+    cx.save(); cx.rotate(rot);
+    for (let i = 0; i < n; i++) {
+      const a0 = -Math.PI / 2 + i * w, a1 = a0 + w;
+      const [bg, fg] = wedges.length ? wedgeStyle(wedges[i], i) : ['#345', '#fff'];
+      cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R, a0, a1); cx.closePath();
+      cx.fillStyle = bg; cx.fill();
+      cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.lineWidth = 1.5; cx.stroke();
+      if (wedges.length) {
+        cx.save(); cx.rotate(a0 + w / 2);
+        cx.fillStyle = fg; cx.textAlign = 'right'; cx.textBaseline = 'middle';
+        const label = wedges[i].label;
+        cx.font = label.length > 7 ? 'bold 13px Arial' : 'bold 20px Arial Black, Arial';
+        if (label === 'LOSE A TURN') { cx.font = 'bold 11px Arial'; }
+        cx.fillText(label, R - 12, 0);
+        cx.restore();
+      }
+      // peg
+      cx.beginPath(); cx.arc(Math.cos(a0) * (R - 4), Math.sin(a0) * (R - 4), 3.2, 0, TAU);
+      cx.fillStyle = '#fff'; cx.fill();
+    }
+    cx.restore();
+    // hub
+    const hub = cx.createRadialGradient(0, 0, 2, 0, 0, 26);
+    hub.addColorStop(0, '#fff6c8'); hub.addColorStop(1, '#c99a14');
+    cx.beginPath(); cx.arc(0, 0, 26, 0, TAU); cx.fillStyle = hub; cx.fill();
+    cx.restore();
+
+    // pointer (flapper) at top, wiggles on each tick
+    const wig = Math.max(0, 1 - (now - flap) / 130);
+    cx.save(); cx.translate(CX, 30); cx.rotate(wig * 0.5);
+    cx.beginPath(); cx.moveTo(-13, -26); cx.lineTo(13, -26); cx.lineTo(0, 24); cx.closePath();
+    cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#b00'; cx.stroke();
+    cx.restore();
+  }
+
+  const easeOut = (x) => 1 - Math.pow(1 - x, 4);
+  function frame(now) {
+    if (anim) {
+      const p = Math.min(1, (now - anim.t0) / anim.dur);
+      rot = anim.from + (anim.to - anim.from) * easeOut(p);
+      const idx = wedgeIdxAt(rot);
+      if (idx !== lastIdx) { lastIdx = idx; flap = now; SFX.tick(); }
+      if (p >= 1) { const done = anim.done; anim = null; done && done(); }
+    }
+    drawWheel(now);
+    requestAnimationFrame(frame);
+  }
+
+  function startSpin(spin, done) {
+    const n = wedges.length, w = TAU / n;
+    const desired = ((-(spin.index + 0.5 + spin.offset) * w) % TAU + TAU) % TAU;
+    const cur = ((rot % TAU) + TAU) % TAU;
+    const delta = ((desired - cur) % TAU + TAU) % TAU + spin.turns * TAU;
+    anim = { from: rot, to: rot + delta, t0: performance.now(), dur: spin.duration * 1000, done };
+    lastIdx = wedgeIdxAt(rot);
+  }
+
+  // ---------- board
+  const boardEl = $('board');
+  let curPuzzle = undefined, cells = [];
+  const EMPTY = [12, 14, 14, 12].map((n) => Array.from({ length: n }, () => ({ c: '', s: 'off' })));
+
+  function buildBoard(board, animate) {
+    boardEl.innerHTML = ''; cells = [];
+    const order = [];
+    (board.length ? board : EMPTY).forEach((row) => {
+      const r = document.createElement('div'); r.className = 'row'; const rc = [];
+      row.forEach((c) => {
+        const el = document.createElement('div');
+        el.className = 'cell ' + c.s; el.dataset.s = c.s; el.textContent = c.s === 'shown' ? c.c : '';
+        if (animate && c.s !== 'off') { el.classList.add('pre'); order.push(el); }
+        r.appendChild(el); rc.push(el);
+      });
+      boardEl.appendChild(r); cells.push(rc);
+    });
+    order.forEach((el, i) => setTimeout(() => el.classList.remove('pre'), 60 + i * 45));
+  }
+
+  function updateBoard(st, fast) {
+    if (st.puzzle_id !== curPuzzle) {
+      const first = curPuzzle === undefined;
+      curPuzzle = st.puzzle_id;
+      buildBoard(st.board, !first && st.puzzle_id);
+      return;
+    }
+    let n = 0;
+    st.board.forEach((row, ri) => row.forEach((c, ci) => {
+      const el = cells[ri] && cells[ri][ci];
+      if (!el || c.s !== 'shown' || el.dataset.s !== 'hidden') return;
+      el.dataset.s = 'shown';
+      setTimeout(() => {
+        el.textContent = c.c; el.classList.add('flip');
+        if (!fast) SFX.ding();
+      }, n++ * (fast ? 140 : 750));
+    }));
+  }
+
+  // ---------- players / text
+  function renderPlayers(st) {
+    const money = (v) => (v < 0 ? '-$' + -v : '$' + v);
+    $('players').innerHTML = st.players.map((p, i) =>
+      `<div class="pl c${i % 6}${i === st.turn && st.phase !== 'idle' && st.phase !== 'round_over' ? ' active' : ''}">` +
+      `<div class="name">${esc(p.name)}</div><div class="round">${money(p.round)}</div>` +
+      `<div class="total">BANKED ${money(p.total)}</div></div>`).join('');
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---------- camera
+  const cam = $('cam'), slot = $('camslot');
+  let camKey = '', camStream = null;
+  async function applyCamera(cfg) {
+    const key = JSON.stringify(cfg) + NO_CAM;
+    cam.style.transform = cfg.mirror ? 'scaleX(-1)' : 'none';
+    if (key === camKey) return;
+    camKey = key;
+    if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+    slot.classList.remove('hascam');
+    if (!cfg.enabled || NO_CAM || !navigator.mediaDevices) return;
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    try {
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...(cfg.device_id ? { deviceId: { exact: cfg.device_id } } : {}) }, audio: false });
+      } catch (e) {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: size, audio: false });
+      }
+      cam.srcObject = camStream;
+      slot.classList.add('hascam');
+    } catch (e) { console.warn('Camera unavailable:', e); }
+  }
+
+  // ---------- events -> sounds
+  const SOUND = { bankrupt: 'bankrupt', lose_turn: 'lose', free_play: 'free', vowel: 'vowel', solve: 'solve',
+                  new_puzzle: 'puzzle', miss: 'buzz' };
+  let seenSeq = null, seenSpin = null, animating = false, latest = null;
+
+  function render(st, initial) {
+    const events = st.events.filter((e) => seenSeq !== null && e.seq > seenSeq && !initial);
+    seenSeq = st.events.length ? st.events[st.events.length - 1].seq : (seenSeq || 0);
+    const fast = events.some((e) => e.type === 'solve' || e.type === 'reveal_all');
+    events.forEach((e) => {
+      if (e.type === 'sfx') SFX.play(e.name);
+      else if (SOUND[e.type]) SFX.play(SOUND[e.type]);
+    });
+    renderPlayers(st);
+    updateBoard(st, fast);
+    $('cat').innerHTML = esc(st.category) || '&nbsp;';
+    $('hint').textContent = st.hint || '';
+    $('msg').textContent = st.message || '';
+    SFX.setVolume(st.settings.volume, st.settings.muted || FORCE_MUTE);
+    applyCamera(st.settings.camera);
+  }
+
+  function onState(st) {
+    latest = st;
+    if (seenSpin === null) {            // first message after (re)connect: don't replay history
+      wedges = st.wedges;
+      seenSpin = st.spin ? st.spin.seq : 0;
+      render(st, true);
+      return;
+    }
+    if (JSON.stringify(st.wedges) !== JSON.stringify(wedges)) wedges = st.wedges;
+    if (st.spin && st.spin.seq > seenSpin) {
+      seenSpin = st.spin.seq;
+      animating = true;
+      startSpin(st.spin, () => { animating = false; render(latest, false); });
+      return;
+    }
+    if (!animating) render(st, false);
+  }
+
+  // ---------- websocket with auto-reconnect
+  function connect() {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=display`);
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'state') onState(m); };
+    ws.onclose = () => { seenSpin = null; setTimeout(connect, 1000); };
+  }
+
+  buildBoard([], false);
+  requestAnimationFrame(frame);
+  connect();
+})();

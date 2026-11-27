@@ -1,0 +1,46 @@
+:root { --bg: #0e1424; --card: #18203a; --line: #2b3760; --txt: #e8ecf8; --mut: #8d99bd; --acc: #f2c230; --go: #2fa862; --bad: #d0443e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.35 system-ui, Segoe UI, Arial, sans-serif; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 20px; } h1 small { color: var(--mut); font-weight: normal; font-size: 13px; }
+h2 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--acc); }
+h2 small, .muted { color: var(--mut); text-transform: none; letter-spacing: 0; font-weight: normal; font-size: 12px; }
+.pill { padding: 3px 10px; border-radius: 99px; font-size: 12px; } .pill.ok { background: #1c5a38; } .pill.bad { background: #6b2320; }
+main { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(380px, 1fr); gap: 14px; padding: 14px; max-width: 1300px; margin: 0 auto; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+button, input, select, textarea { font: inherit; color: var(--txt); background: #232d50; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+button { cursor: pointer; } button:hover:not(:disabled) { background: #2d3a68; }
+button:disabled { opacity: .35; cursor: not-allowed; }
+button.big { padding: 12px 16px; font-size: 16px; font-weight: 600; flex: 1; }
+button.go { background: var(--go); border-color: #3cc77a; } button.bad { background: var(--bad); border-color: #ee6a64; }
+textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.btnrow { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; } .btnrow:first-of-type { margin-top: 0; }
+.formrow { display: flex; gap: 10px; align-items: center; margin: 6px 0; flex-wrap: wrap; } .formrow > label:first-child { width: 56px; }
+.filebtn { background: #232d50; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+
+#status { border-color: var(--acc); }
+#turnline { font-size: 20px; font-weight: 700; }
+#hintline { color: var(--mut); margin-top: 2px; min-height: 18px; }
+#answer { margin-top: 8px; font: 700 20px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 2px; color: #7fe3a8; }
+
+#keypad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+#keypad button { padding: 10px 0; font-weight: 700; font-size: 17px; }
+#keypad button.vowel { background: #3a2f5c; } #keypad button.used { background: #101523; color: #4a5575; text-decoration: line-through; }
+#keypad button.hit { background: #1c5a38; }
+
+.prow { display: grid; grid-template-columns: 22px 1fr 78px 78px auto auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+.prow input { width: 100%; } .prow.active { background: #2a3566; border-radius: 8px; padding: 3px; margin-left: -3px; margin-right: -3px; }
+.prow .dot { color: var(--acc); text-align: center; }
+.phead { display: grid; grid-template-columns: 22px 1fr 78px 78px; gap: 6px; color: var(--mut); font-size: 11px; margin-bottom: 2px; }
+
+#puzzles { max-height: 360px; overflow: auto; margin-top: 8px; }
+.pz { display: grid; grid-template-columns: 22px 96px 1fr 88px auto; gap: 5px; margin-bottom: 4px; align-items: center; font-size: 13px; }
+.pz input { width: 100%; padding: 3px 6px; font-size: 13px; } .pz.used input { opacity: .45; }
+.pz button { padding: 3px 7px; font-size: 12px; }
+#bulkres { font-size: 12px; margin-top: 6px; color: #f0a79f; white-space: pre-wrap; }
+#preview { width: 100%; aspect-ratio: 16 / 9; position: relative; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); }
+#preview iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none; }
+#toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: var(--bad); padding: 8px 16px; border-radius: 8px;
+  font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5; max-width: 90vw; }
+#toast.show { opacity: 1; }
