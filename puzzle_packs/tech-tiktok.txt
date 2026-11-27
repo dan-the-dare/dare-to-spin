@@ -1,0 +1,52 @@
+# Tech + TikTok puzzle pack (English). Import from the admin page: Puzzle list -> Import file.
+# Format: Category | PHRASE | optional hint | optional language
+TikTok | GO LIVE WITH FRIENDS | Streaming together
+TikTok | THE FOR YOU PAGE | Your personal feed
+TikTok | DUET WITH A FRIEND | Two videos, one screen
+TikTok | DOUBLE TAP TO LIKE
+TikTok | FOLLOW FOR MORE
+TikTok | A NEW DANCE CHALLENGE | Learn the moves
+TikTok | GOING VIRAL | Everybody is watching
+TikTok | A TRENDING SOUND | Everyone is using it
+TikTok | SHARE WITH A FRIEND
+TikTok | THANKS FOR THE GIFTS | Said during a live stream
+TikTok | COMMENT BELOW
+TikTok | SAVE THIS VIDEO FOR LATER
+TikTok | LIP SYNC BATTLE | Mouth the words
+TikTok | REPLY WITH A VIDEO
+TikTok | THE HASHTAG CHALLENGE
+TikTok | JOIN THE LIVE STREAM | Come on in
+TikTok | ADD A FUNNY CAPTION
+TikTok | TRY A NEW FILTER | Change how you look
+TikTok | THE PINNED COMMENT | Stuck to the top
+TikTok | WATCH IT ONE MORE TIME | Replay
+Social Media | SEND A FRIEND REQUEST
+Social Media | PROFILE PICTURE
+Social Media | THE COMMENT SECTION
+Social Media | POST A STORY
+Social Media | SCROLL ALL NIGHT | Hard to stop
+Social Media | CONTENT CREATOR | Makes videos for a living
+Social Media | LIVE CHAT | Type while you watch
+Social Media | EMOJI REACTION | A tiny face on a message
+Social Media | GROUP CHAT | Many friends, one thread
+Tech | ARTIFICIAL INTELLIGENCE | AI
+Tech | VIRTUAL REALITY | Goggles required
+Tech | A VIDEO CALL | Like this one
+Tech | SHARE YOUR SCREEN
+Tech | SOFTWARE UPDATE
+Tech | DARK MODE | Easy on the eyes
+Tech | CLOUD STORAGE | Files in the sky
+Tech | AUTOCORRECT FAIL | Oops, wrong word
+Tech | KEYBOARD SHORTCUT | Press two keys at once
+Tech | VOICE ASSISTANT | Talk to your phone
+Tech | SELF DRIVING CAR
+Tech | WORK FROM HOME
+Gadget | WIRELESS HEADPHONES
+Gadget | A BRIGHT RING LIGHT | Helps you look great on camera
+Gadget | CHARGE YOUR PHONE
+Gadget | LOW BATTERY WARNING
+Gadget | A BLUETOOTH SPEAKER
+Gadget | A ROBOT VACUUM | Cleans the floor by itself
+Gadget | PORTABLE CHARGER | Power on the go
+Gadget | A SPARKLY PHONE CASE
+Gadget | TAKE A SELFIE | Say cheese

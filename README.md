@@ -42,7 +42,8 @@ twice or echo, use headphones.
 
 1. **Players**: add everyone on the admin page (up to 6 fit on the panel).
 2. **Puzzles**: paste a list into the Puzzle list box, one per line: `Category | PHRASE | optional hint`
-   (a few samples are pre-loaded). Phrases must fit the 12/14/14/12 board. You can also import/export files.
+   (a few samples are pre-loaded). A ready-made pack of 50 easy tech + TikTok puzzles is in
+   `puzzle_packs/tech-tiktok.txt`: add it with *Import file* in the Puzzle list. Phrases must fit the 12/14/14/12 board. You can also import/export files.
    Add a 4th column `en` or `es` to say which language a puzzle is in (default English, or whatever the
    *Language of lines with no en/es* box says): `Frase | PAN COMIDO | Algo muy fácil | es`. Accents are dropped
    (Á → A) and `¿ ¡` are ignored, but **Ñ** is its own letter.
@@ -70,8 +71,9 @@ hints are shown exactly as typed; the category is translated when it's one of th
 (Phrase/Frase, Title/Título, …).
 
 **Turn timer:** while the host is waiting on a player (to choose spin / vowel / solve, or to call a letter),
-a countdown bar runs on the display (default **10 seconds**, starts when the wheel stops). When it hits zero
-the display plays one soft two-note chime and the turn **passes automatically** to the next player (no money is
+a countdown bar runs on the display (default **20 seconds**, starts when the wheel stops). When it hits zero
+the display plays one soft two-note chime and the turn **passes automatically** to the next player, whose clock
+starts 2 seconds later (no money is
 lost, and a pending vowel purchase isn't charged). *Undo* reverses an automatic pass. If a whole round of turns
 passes with nobody acting, the timer pauses so a host who stepped away isn't nagged; any action resumes it.
 Change the length (0 = off) under *Language, sound & timer* in the admin page.

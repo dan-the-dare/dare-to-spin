@@ -13,7 +13,8 @@ LETTERS = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"
 VOWEL_COST = 250
 MAX_PLAYERS = 6
 FREE_PLAY_VALUE = 500
-DEFAULT_TURN_SECONDS = 10
+DEFAULT_TURN_SECONDS = 20
+TIMEOUT_GRACE_SECONDS = 2  # breathing room after a timed-out turn before the next player's clock starts
 MAX_TURN_SECONDS = 300
 WAIT_PHASES = ("turn", "consonant", "vowel")  # phases where the host is waiting on the current player
 ROW_WIDTHS = [12, 14, 14, 12]
@@ -142,6 +143,7 @@ def fresh_state() -> dict:
         "seq": 0,
         "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
         "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
+        "timer_hold_until": 0.0,  # after a timeout, the next player's clock starts no earlier than this
         "timer_start": None,  # server time the current turn timer started (None = no timer running)
         "message": i18n.t("start", "en"),
         "msg": [["start", {}]],  # the message as (key, args) parts, so it can be re-rendered when the language changes
@@ -169,6 +171,7 @@ class Game:
         self._undo.append(copy.deepcopy(self.s))
         del self._undo[:-50]
         self.s["act_seq"] += 1
+        self.s["timer_hold_until"] = 0.0  # any real action starts the clock right away
         if reset_idle:
             self.s["idle_timeouts"] = 0
 
@@ -555,7 +558,7 @@ class Game:
             return
         self._timer_sig = sig
         if secs > 0 and s["phase"] in WAIT_PHASES and not self.timer_paused():
-            s["timer_start"] = max(self.now(), s["spin_ends_at"])
+            s["timer_start"] = max(self.now(), s["spin_ends_at"], s["timer_hold_until"])
         else:
             s["timer_start"] = None
 
@@ -589,6 +592,7 @@ class Game:
             self._say("timeout", name=name, next=self.player["name"])
         if self.timer_paused():
             self._say_more("timer_paused")
+        s["timer_hold_until"] = self.now() + TIMEOUT_GRACE_SECONDS
         self._event("timeout")
 
     def _timer_view(self):

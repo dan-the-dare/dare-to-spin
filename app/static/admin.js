@@ -189,7 +189,7 @@
   // settings
   $('volume').oninput = () => act('set_settings', { volume: +$('volume').value });
   $('language').onchange = () => act('set_settings', { language: $('language').value });
-  $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 10 : +$('turntimer').value });
+  $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 20 : +$('turntimer').value });
   $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
   $('b-sfx').onclick = () => act('sfx', { name: $('sfxsel').value });
   $('b-wedges').onclick = () => act('set_wedges', { text: $('wedges').value }).then((r) => r && toast('Wheel saved'));

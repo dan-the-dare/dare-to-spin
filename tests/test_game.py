@@ -3,6 +3,8 @@ import random
 import pytest
 from fastapi.testclient import TestClient
 
+from app.game import DEFAULT_TURN_SECONDS as DT
+from app.game import TIMEOUT_GRACE_SECONDS as GRACE
 from app.game import VOWEL_COST, Game, GameError, build_layout, normalize_phrase, parse_wedges
 from app.main import create_app
 from app.store import SEED_PUZZLES, Store
@@ -289,10 +291,10 @@ def timer(g):
 
 def test_timer_defaults_to_10_seconds_and_counts_down():
     g = make_game()
-    assert g.s["settings"]["turn_timer"] == 10
-    assert timer(g) == {"id": timer(g)["id"], "seconds": 10, "left": 10.0}
+    assert g.s["settings"]["turn_timer"] == DT
+    assert timer(g) == {"id": timer(g)["id"], "seconds": DT, "left": float(DT)}
     g.clock[0] += 4
-    assert timer(g)["left"] == 6.0
+    assert timer(g)["left"] == DT - 4
     g.clock[0] += 60
     assert timer(g)["left"] == 0.0  # expired, but still reported so the display can show TIME!
 
@@ -312,21 +314,21 @@ def test_timer_restarts_on_each_new_action_and_player():
     g.clock[0] += 7
     g.solve_start()
     g.solve_result(False)  # Bob's turn
-    assert timer(g)["left"] == 10.0
+    assert timer(g)["left"] == float(DT)
     g.clock[0] += 5
     g.pass_turn()
-    assert timer(g)["left"] == 10.0
+    assert timer(g)["left"] == float(DT)
 
 
 def test_timer_waits_for_the_wheel_to_stop():
     g = make_game()
     g.spin(0)
     ends = g.s["spin_ends_at"]
-    assert timer(g)["left"] > 10  # still spinning: full time plus the remaining spin
+    assert timer(g)["left"] > DT  # still spinning: full time plus the remaining spin
     g.clock[0] = ends + 3
-    assert timer(g)["left"] == 7.0
+    assert timer(g)["left"] == DT - 3
     g.guess("L")  # correct letter: Ann keeps the turn and gets a fresh timer
-    assert timer(g)["left"] == 10.0
+    assert timer(g)["left"] == float(DT)
 
 
 def test_timer_can_be_disabled_and_is_validated():
@@ -349,7 +351,7 @@ def test_timer_restarts_after_undo_and_after_server_restart(tmp_path):
     g.pass_turn()
     g.clock[0] += 8
     g.undo()
-    assert timer(g)["left"] == 10.0
+    assert timer(g)["left"] == float(DT)
     c1 = TestClient(create_app(tmp_path))
     post(c1, type="add_player", name="Zed")
     post(c1, type="new_puzzle")
@@ -361,7 +363,7 @@ def test_timer_in_api_state_and_setting_via_action(client):
     post(client, type="add_player", name="Ann")
     assert client.get("/api/state").json()["timer"] is None
     post(client, type="new_puzzle")
-    assert client.get("/api/state").json()["timer"]["seconds"] == 10
+    assert client.get("/api/state").json()["timer"]["seconds"] == DT
     assert post(client, type="set_settings", turn_timer=30).status_code == 200
     assert client.get("/api/state").json()["timer"]["seconds"] == 30
     assert post(client, type="set_settings", turn_timer="x").status_code == 400
@@ -376,7 +378,7 @@ def expire(g, extra=0.1):
 def test_timed_out_only_after_deadline_and_only_while_waiting():
     g = make_game()
     assert not g.timed_out()
-    g.clock[0] += 9.9
+    g.clock[0] += DT - 0.1
     assert not g.timed_out()
     g.clock[0] += 0.2
     assert g.timed_out()
@@ -398,7 +400,7 @@ def test_timeout_passes_the_turn_without_touching_money():
     assert g.player["name"] == "Bob" and g.s["phase"] == "turn" and not g.s["free"]
     assert g.s["players"][0]["round"] == 700
     assert "Time's up" in g.s["message"] and g.s["events"][-1]["type"] == "timeout"
-    assert timer(g)["left"] == 10.0  # Bob is on a fresh clock
+    assert timer(g)["left"] == float(DT + GRACE)  # Bob's clock starts after the grace period
     with pytest.raises(GameError):
         g.solve_start(); g.timeout()  # not allowed while solving
 
@@ -430,7 +432,7 @@ def test_timer_pauses_after_a_full_round_of_timeouts_and_resumes_on_action():
     g.clock[0] += 999
     assert not g.timed_out()  # no more nagging
     g.pass_turn()  # any real action wakes it up
-    assert not g.timer_paused() and timer(g)["left"] == 10.0 and g.s["idle_timeouts"] == 0
+    assert not g.timer_paused() and timer(g)["left"] == float(DT) and g.s["idle_timeouts"] == 0
 
 
 def test_a_real_action_between_timeouts_resets_the_streak():
@@ -448,7 +450,7 @@ def test_undo_reverses_a_timeout():
     g.timeout()
     g.undo()
     assert g.player["name"] == "Ann" and g.s["idle_timeouts"] == 0
-    assert timer(g)["left"] == 10.0
+    assert timer(g)["left"] == float(DT)
 
 
 def test_server_timer_tick_ends_turn_and_logs_it(tmp_path):
@@ -462,11 +464,11 @@ def test_server_timer_tick_ends_turn_and_logs_it(tmp_path):
         post(c, type="add_player", name=n)
     post(c, type="new_puzzle")
     assert asyncio.run(app.state.timer_tick()) is False
-    clock[0] += 10.5
+    clock[0] += DT + 0.5
     assert asyncio.run(app.state.timer_tick()) is True
     state = c.get("/api/state").json()
     assert state["turn"] == 1 and state["events"][-1]["type"] == "timeout"
-    assert asyncio.run(app.state.timer_tick()) is False  # Bob has a fresh 10s
+    assert asyncio.run(app.state.timer_tick()) is False  # Bob has a fresh clock
     assert any(r["event"] == "timeout" for r in read_log(tmp_path))
 
 
@@ -645,3 +647,44 @@ def test_old_saves_with_camera_settings_still_load(tmp_path):
     (tmp_path / "game.json").write_text(_json.dumps({"settings": {"volume": 0.3, "camera": {"enabled": True, "device_id": "x", "mirror": True}}}))
     st = TestClient(create_app(tmp_path)).get("/api/state").json()
     assert st["settings"]["volume"] == 0.3 and "camera" not in st["settings"]
+
+
+def test_next_clock_starts_after_a_grace_period_following_a_timeout():
+    assert GRACE == 2
+    g = make_game()
+    expire(g)
+    g.timeout()
+    assert timer(g)["left"] == DT + GRACE
+    g.clock[0] += GRACE - 0.1
+    assert timer(g)["left"] == pytest.approx(DT + 0.1) and not g.timed_out()
+    g.clock[0] += 0.1
+    assert timer(g)["left"] == pytest.approx(DT)  # now the real countdown begins
+    g.clock[0] += DT + 0.1
+    assert g.timed_out()
+
+
+def test_acting_during_the_grace_period_starts_the_clock_immediately():
+    g = make_game()
+    expire(g)
+    g.timeout()
+    g.pass_turn()  # the host steps in right away
+    assert timer(g)["left"] == float(DT)
+
+
+def test_undo_of_timeout_clears_the_grace_period():
+    g = make_game()
+    expire(g)
+    g.timeout()
+    g.undo()
+    assert timer(g)["left"] == float(DT)
+
+
+def test_tech_tiktok_pack_imports_cleanly(tmp_path):
+    import pathlib as _pl
+    text = (_pl.Path(__file__).resolve().parent.parent / "puzzle_packs" / "tech-tiktok.txt").read_text(encoding="utf-8")
+    s = Store(tmp_path)
+    before = len(s.puzzles)
+    added, errors = s.bulk_add(text)
+    assert errors == [] and added == 50
+    phrases = [p["phrase"] for p in s.puzzles[before:]]
+    assert len(set(phrases)) == 50
