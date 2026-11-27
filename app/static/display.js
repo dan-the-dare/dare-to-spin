@@ -98,6 +98,7 @@
       if (p >= 1) { const done = anim.done; anim = null; done && done(); }
     }
     drawWheel(now);
+    tickTimer(now);
     requestAnimationFrame(frame);
   }
 
@@ -181,10 +182,36 @@
   // ---------- players / text
   function renderPlayers(st) {
     const money = (v) => (v < 0 ? '-$' + -v : '$' + v);
-    $('players').innerHTML = st.players.map((p, i) =>
+    const el = $('players');
+    el.className = st.players.length > 3 ? 'two' : '';
+    el.innerHTML = st.players.map((p, i) =>
       `<div class="pl c${i % 6}${i === st.turn && st.phase !== 'idle' && st.phase !== 'round_over' ? ' active' : ''}">` +
-      `<div class="name">${esc(p.name)}</div><div class="total">BANK ${money(p.total)}</div>` +
+      `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">BANK ${money(p.total)}</div></div>` +
       `<div class="round">${money(p.round)}</div></div>`).join('');
+  }
+
+  // ---------- available letters (always visible)
+  const VOWELS = 'AEIOU';
+  const lettersEl = $('letters');
+  lettersEl.innerHTML = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((l) =>
+    `<div class="lt${VOWELS.includes(l) ? ' v' : ''}" data-l="${l}">${l}</div>`).join('');
+  function renderLetters(st) {
+    // while a letter is being called, fade the ones that can't be called (consonants vs. vowels)
+    const need = st.phase === 'consonant' ? (st.free ? '' : 'c') : st.phase === 'vowel' ? 'v' : '';
+    lettersEl.querySelectorAll('.lt').forEach((e) => {
+      const l = e.dataset.l, isV = VOWELS.includes(l);
+      e.classList.toggle('used', st.used.includes(l));
+      e.classList.toggle('dim', !st.used.includes(l) && ((need === 'c' && isV) || (need === 'v' && !isV)));
+    });
+  }
+
+  // ---------- the current player's options
+  function renderChoices(st, spinning) {
+    const c = st.choices;
+    const chips = spinning ? [{ label: 'SPINNING...', state: 'info' }] : c.options;
+    $('choices').innerHTML =
+      (c.who ? `<div class="who c${c.turn % 6}">${esc(c.who)}</div>` : '') +
+      chips.map((o) => `<div class="chip ${o.state}">${esc(o.label)}</div>`).join('');
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -212,9 +239,32 @@
     } catch (e) { console.warn('Camera unavailable:', e); }
   }
 
+  // ---------- turn timer bar (server says how long is left; we count down locally. The server ends the turn and
+  // sends a 'timeout' event, which plays the chime)
+  const timerEl = $('timer'), timerFill = $('timerfill'), timerTxt = $('timertxt');
+  let T = null, timerShown = '';
+  function setTimer(st, initial) {
+    const t = st.timer;
+    if (!t) { T = null; return; }
+    if (!T || T.id !== t.id) T = { id: t.id, seconds: t.seconds };
+    T.deadline = performance.now() + t.left * 1000;
+  }
+  function tickTimer(now) {
+    if (!T) { if (timerShown !== 'off') { timerEl.className = ''; timerShown = 'off'; } return; }
+    const left = (T.deadline - now) / 1000;
+    const out = left <= 0;
+    const frac = Math.max(0, Math.min(1, left / T.seconds));
+    const txt = out ? 'TIME!' : String(Math.ceil(Math.min(left, T.seconds)));
+    const cls = 'on' + (out ? ' out' : frac <= 0.3 ? ' low' : frac <= 0.6 ? ' mid' : '');
+    if (timerEl.className !== cls) timerEl.className = cls;
+    if (txt !== timerTxt.textContent) timerTxt.textContent = txt;
+    timerFill.style.width = frac * 100 + '%';
+    timerShown = 'on';
+  }
+
   // ---------- events -> sounds
   const SOUND = { bankrupt: 'bankrupt', lose_turn: 'lose', free_play: 'free', vowel: 'vowel', solve: 'solve',
-                  new_puzzle: 'puzzle', miss: 'buzz' };
+                  new_puzzle: 'puzzle', miss: 'buzz', timeout: 'timeup' };
   let seenSeq = null, seenSpin = null, animating = false, latest = null;
 
   function render(st, initial) {
@@ -226,6 +276,8 @@
       else if (SOUND[e.type]) SFX.play(SOUND[e.type]);
     });
     renderPlayers(st);
+    renderLetters(st);
+    renderChoices(st, false);
     updateBoard(st, fast);
     $('cat').innerHTML = esc(st.category) || '&nbsp;';
     $('hint').textContent = st.hint || '';
@@ -236,6 +288,7 @@
 
   function onState(st) {
     latest = st;
+    setTimer(st, seenSpin === null);
     if (seenSpin === null) {            // first message after (re)connect: don't replay history
       wedges = st.wedges;
       seenSpin = st.spin ? st.spin.seq : 0;
@@ -246,6 +299,7 @@
     if (st.spin && st.spin.seq > seenSpin) {
       seenSpin = st.spin.seq;
       animating = true;
+      renderChoices(st, true);      // "SPINNING..." until the wheel stops, then the real options appear
       startSpin(st.spin, () => { animating = false; render(latest, false); });
       return;
     }

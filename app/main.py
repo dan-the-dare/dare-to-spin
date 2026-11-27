@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -32,7 +34,17 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
     log_path = gamelog.setup(store.dir)
     gamelog.log("startup", puzzles=len(store.puzzles), resumed=bool(store.load_game()), state=gamelog.snapshot(game))
     clients: list[tuple[WebSocket, str]] = []
-    app = FastAPI(title="Dare to Spin")
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        task = asyncio.create_task(timer_loop())
+        try:
+            yield
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    app = FastAPI(title="Dare to Spin", lifespan=lifespan)
     app.state.game, app.state.store = game, store
 
     def view(role: str) -> dict:
@@ -47,6 +59,25 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
                 await ws.send_text(json.dumps(view(role)))
             except Exception:
                 clients[:] = [c for c in clients if c[0] is not ws]
+
+    async def timer_tick() -> bool:
+        """If the current player's time is up, end their turn. Returns True when a turn was lost."""
+        if not game.timed_out():
+            return False
+        game.timeout()
+        gamelog.log("timeout", state=gamelog.snapshot(game))
+        await broadcast()
+        return True
+
+    async def timer_loop():
+        while True:
+            await asyncio.sleep(0.1)
+            try:
+                await timer_tick()
+            except Exception as e:  # keep the loop alive no matter what
+                gamelog.logger_exception("timeout", {}, e, gamelog.snapshot(game))
+
+    app.state.timer_tick = timer_tick
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket, role: str = "display"):
@@ -103,6 +134,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
         except Exception as e:
             gamelog.logger_exception(kind, args, e, gamelog.snapshot(game))
             return JSONResponse({"error": "Internal error - see the game log"}, status_code=500)
+        game.sync_timer()  # start the new player's clock right now, not whenever someone next looks
         gamelog.log("action", type=kind, args=args, state=gamelog.snapshot(game))
         await broadcast()
         return {"ok": True}

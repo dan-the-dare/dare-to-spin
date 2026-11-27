@@ -9,6 +9,9 @@ VOWELS = "AEIOU"
 VOWEL_COST = 250
 MAX_PLAYERS = 6
 FREE_PLAY_VALUE = 500
+DEFAULT_TURN_SECONDS = 10
+MAX_TURN_SECONDS = 300
+WAIT_PHASES = ("turn", "consonant", "vowel")  # phases where the host is waiting on the current player
 ROW_WIDTHS = [12, 14, 14, 12]
 _LAYOUTS = [[1], [1, 2], [1, 2, 3], [0, 1, 2], [0, 1, 2, 3]]
 
@@ -97,6 +100,7 @@ def default_settings() -> dict:
     return {
         "volume": 0.7,
         "muted": False,
+        "turn_timer": DEFAULT_TURN_SECONDS,  # seconds a player gets to act; 0 = no timer
         "camera": {"enabled": True, "device_id": "", "mirror": True},
     }
 
@@ -119,6 +123,9 @@ def fresh_state() -> dict:
         "spin_ends_at": 0.0,
         "events": [],
         "seq": 0,
+        "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
+        "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
+        "timer_start": None,  # server time the current turn timer started (None = no timer running)
         "message": "Add players and start a puzzle",
         "settings": default_settings(),
     }
@@ -135,11 +142,15 @@ class Game:
         self.rng = rng or random.Random()
         self.now = time.time
         self._undo: list[dict] = []
+        self._timer_sig = None
 
     # ------------------------------------------------------------ internals
-    def _snap(self):
+    def _snap(self, reset_idle: bool = True):
         self._undo.append(copy.deepcopy(self.s))
         del self._undo[:-50]
+        self.s["act_seq"] += 1
+        if reset_idle:
+            self.s["idle_timeouts"] = 0
 
     def _event(self, type_: str, **data):
         self.s["seq"] += 1
@@ -421,8 +432,13 @@ class Game:
         self.s["wedge"] = None
         self.s["spin"] = None
 
-    def set_settings(self, volume=None, muted=None, camera=None):
+    def set_settings(self, volume=None, muted=None, camera=None, turn_timer=None):
         st = self.s["settings"]
+        if turn_timer is not None:
+            try:
+                st["turn_timer"] = max(0, min(MAX_TURN_SECONDS, int(turn_timer)))
+            except (TypeError, ValueError):
+                raise GameError("Turn timer must be a number of seconds (0 turns it off)")
         if volume is not None:
             st["volume"] = max(0.0, min(1.0, float(volume)))
         if muted is not None:
@@ -438,7 +454,104 @@ class Game:
         self.s = prev
         self.s.update(keep)
         self.s["spin_ends_at"] = 0.0
+        self._timer_sig = None  # always give the restored player a fresh clock
         self.s["message"] = "Undid the last action"
+
+    # ------------------------------------------------------------ what the player can do
+    def choices(self) -> dict:
+        """What the current player may do right now, for the on-screen 'your options' panel.
+
+        Each option has a state: 'ok' (available), 'no' (not available now) or 'info' (just a prompt).
+        """
+        s = self.s
+        phase = s["phase"]
+
+        def info(i, label):
+            return {"id": i, "label": label, "state": "info"}
+
+        if phase == "idle":
+            return {"who": None, "turn": None, "options": [info("wait", "WAITING FOR A PUZZLE")]}
+        if phase == "round_over":
+            return {"who": None, "turn": None, "options": [info("over", "ROUND OVER")]}
+        p = self.player
+        if phase == "turn":
+            hidden = self._hidden_letters()
+            can_spin = any(c not in VOWELS for c in hidden)
+            can_vowel = p["round"] >= VOWEL_COST and any(c in VOWELS for c in hidden)
+
+            def opt(i, label, ok):
+                return {"id": i, "label": label if ok else label + " \u2715", "state": "ok" if ok else "no"}
+
+            options = [opt("spin", "SPIN", can_spin), opt("vowel", f"BUY A VOWEL ${VOWEL_COST}", can_vowel),
+                       opt("solve", "SOLVE", True)]
+        elif phase == "consonant":
+            if s["free"]:
+                options = [info("consonant", "ANY LETTER - FREE PLAY!")]
+            else:
+                wedge = s["wedges"][s["wedge"]]
+                options = [info("consonant", f"CALL A CONSONANT - {wedge['label']} EACH")]
+        elif phase == "vowel":
+            options = [info("vowel", f"CALL A VOWEL (${VOWEL_COST})")]
+        else:  # solving
+            options = [info("solve", "SOLVE THE PUZZLE!")]
+        return {"who": p["name"], "turn": s["turn"], "options": options}
+
+    # ------------------------------------------------------------ turn timer
+    def sync_timer(self):
+        """(Re)start the turn timer whenever a new action has put us in a waiting phase.
+
+        Idempotent: it only does anything when the action counter, phase, player or timer length changed.
+        The timer starts once the wheel has stopped spinning.
+        """
+        s = self.s
+        secs = s["settings"]["turn_timer"]
+        sig = (s["act_seq"], s["phase"], s["turn"], secs)
+        if sig == self._timer_sig:
+            return
+        self._timer_sig = sig
+        if secs > 0 and s["phase"] in WAIT_PHASES and not self.timer_paused():
+            s["timer_start"] = max(self.now(), s["spin_ends_at"])
+        else:
+            s["timer_start"] = None
+
+    def _idle_limit(self) -> int:
+        return max(2, len(self.s["players"]))
+
+    def timer_paused(self) -> bool:
+        """True once a full round of turns has timed out with nobody acting: stop nagging until the host acts."""
+        s = self.s
+        return s["settings"]["turn_timer"] > 0 and s["phase"] in WAIT_PHASES and s["idle_timeouts"] >= self._idle_limit()
+
+    def timed_out(self) -> bool:
+        self.sync_timer()
+        start = self.s["timer_start"]
+        return start is not None and self.now() >= start + self.s["settings"]["turn_timer"]
+
+    def timeout(self):
+        """The turn timer ran out: the current player loses the turn."""
+        s = self.s
+        if s["phase"] not in WAIT_PHASES:
+            raise GameError("Nobody is on the clock")
+        self._snap(reset_idle=False)
+        s["idle_timeouts"] += 1
+        name = self.player["name"]
+        self._next_player()
+        s["phase"] = "turn"
+        s["free"] = False
+        if len(s["players"]) == 1:
+            s["message"] = f"Time's up, {name}! Still your turn"
+        else:
+            s["message"] = f"Time's up! {name} loses the turn. {self.player['name']}'s turn"
+        if self.timer_paused():
+            s["message"] += " (timer paused until the host acts)"
+        self._event("timeout")
+
+    def _timer_view(self):
+        start = self.s["timer_start"]
+        if start is None:
+            return None
+        secs = self.s["settings"]["turn_timer"]
+        return {"id": int(start * 1000), "seconds": secs, "left": round(max(0.0, start + secs - self.now()), 2)}
 
     # ----------------------------------------------------------- views
     def _board(self) -> list:
@@ -460,6 +573,7 @@ class Game:
         return rows
 
     def public_state(self) -> dict:
+        self.sync_timer()
         s = self.s
         p = s["puzzle"]
         return {
@@ -478,6 +592,9 @@ class Game:
             "events": s["events"],
             "message": s["message"],
             "settings": s["settings"],
+            "timer": self._timer_view(),
+            "free": s["free"],
+            "choices": self.choices(),
         }
 
     def admin_state(self, puzzles: list[dict] | None = None) -> dict:
@@ -489,6 +606,7 @@ class Game:
             hint_visible=self.s["hint_visible"],
             free=self.s["free"],
             can_undo=bool(self._undo),
+            timer_paused=self.timer_paused(),
             spin_left=max(0.0, self.s["spin_ends_at"] - self.now()),
             wedge_text=", ".join(w["label"].replace("$", "") if w["type"] == "cash" else w["type"].upper()
                                  for w in self.s["wedges"]),

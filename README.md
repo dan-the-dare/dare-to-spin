@@ -53,6 +53,18 @@ twice or echo, use headphones.
 5. Bankrupt, Lose a Turn and Free Play wedges are handled automatically. **Undo** reverses the last step,
    and every score is editable if you need to fix something.
 
+**On-screen help for players:** the display always shows the A-Z letters (vowels in gold, called letters struck
+out, letters that can't be called right now faded) and a panel with the current player's options: SPIN, BUY A
+VOWEL ($250) and SOLVE, with unavailable ones crossed out (for example a vowel when they can't afford one). During
+a spin it says what to call next, such as "CALL A CONSONANT - $900 EACH".
+
+**Turn timer:** while the host is waiting on a player (to choose spin / vowel / solve, or to call a letter),
+a countdown bar runs on the display (default **10 seconds**, starts when the wheel stops). When it hits zero
+the display plays one soft two-note chime and the turn **passes automatically** to the next player (no money is
+lost, and a pending vowel purchase isn't charged). *Undo* reverses an automatic pass. If a whole round of turns
+passes with nobody acting, the timer pauses so a host who stepped away isn't nagged; any action resumes it.
+Change the length (0 = off) under *Sound, camera & timer* in the admin page.
+
 **The robot:** a small, clumsy robot walks on and taps each correct letter to reveal it (in whatever order it
 feels like). It sometimes taps the wrong tile first, trips, or drops a bolt. About 1 appearance in 20 it wears a
 "send a heart me!" sash and hangs around for a couple of seconds. It only appears when letters are revealed, and

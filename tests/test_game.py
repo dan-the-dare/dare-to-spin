@@ -280,3 +280,241 @@ def test_log_endpoint_and_logging_failure_is_harmless(tmp_path, monkeypatch):
         raise RuntimeError("boom")
     monkeypatch.setattr(gl, "json", type("J", (), {"dumps": staticmethod(boom)}))  # only the logger's json
     assert post(c, type="add_player", name="Bob").status_code == 200
+
+
+# ---------------------------------------------------------------- turn timer
+def timer(g):
+    return g.public_state()["timer"]
+
+
+def test_timer_defaults_to_10_seconds_and_counts_down():
+    g = make_game()
+    assert g.s["settings"]["turn_timer"] == 10
+    assert timer(g) == {"id": timer(g)["id"], "seconds": 10, "left": 10.0}
+    g.clock[0] += 4
+    assert timer(g)["left"] == 6.0
+    g.clock[0] += 60
+    assert timer(g)["left"] == 0.0  # expired, but still reported so the display can show TIME!
+
+
+def test_timer_not_running_when_idle_solving_or_round_over():
+    g = Game(rng=random.Random(1))
+    assert timer(g) is None
+    g = make_game()
+    g.solve_start()
+    assert timer(g) is None
+    g.solve_result(True)
+    assert g.s["phase"] == "round_over" and timer(g) is None
+
+
+def test_timer_restarts_on_each_new_action_and_player():
+    g = make_game()
+    g.clock[0] += 7
+    g.solve_start()
+    g.solve_result(False)  # Bob's turn
+    assert timer(g)["left"] == 10.0
+    g.clock[0] += 5
+    g.pass_turn()
+    assert timer(g)["left"] == 10.0
+
+
+def test_timer_waits_for_the_wheel_to_stop():
+    g = make_game()
+    g.spin(0)
+    ends = g.s["spin_ends_at"]
+    assert timer(g)["left"] > 10  # still spinning: full time plus the remaining spin
+    g.clock[0] = ends + 3
+    assert timer(g)["left"] == 7.0
+    g.guess("L")  # correct letter: Ann keeps the turn and gets a fresh timer
+    assert timer(g)["left"] == 10.0
+
+
+def test_timer_can_be_disabled_and_is_validated():
+    g = make_game()
+    g.set_settings(turn_timer=0)
+    assert timer(g) is None
+    g.set_settings(turn_timer=25)
+    g.pass_turn()
+    assert timer(g)["seconds"] == 25
+    g.set_settings(turn_timer=-5)
+    assert g.s["settings"]["turn_timer"] == 0
+    g.set_settings(turn_timer=99999)
+    assert g.s["settings"]["turn_timer"] == 300
+    with pytest.raises(GameError):
+        g.set_settings(turn_timer="soon")
+
+
+def test_timer_restarts_after_undo_and_after_server_restart(tmp_path):
+    g = make_game()
+    g.pass_turn()
+    g.clock[0] += 8
+    g.undo()
+    assert timer(g)["left"] == 10.0
+    c1 = TestClient(create_app(tmp_path))
+    post(c1, type="add_player", name="Zed")
+    post(c1, type="new_puzzle")
+    c2 = TestClient(create_app(tmp_path))  # resumed game gets a fresh timer rather than an expired one
+    assert c2.get("/api/state").json()["timer"]["left"] > 9
+
+
+def test_timer_in_api_state_and_setting_via_action(client):
+    post(client, type="add_player", name="Ann")
+    assert client.get("/api/state").json()["timer"] is None
+    post(client, type="new_puzzle")
+    assert client.get("/api/state").json()["timer"]["seconds"] == 10
+    assert post(client, type="set_settings", turn_timer=30).status_code == 200
+    assert client.get("/api/state").json()["timer"]["seconds"] == 30
+    assert post(client, type="set_settings", turn_timer="x").status_code == 400
+
+
+# ---------------------------------------------------------------- timeout -> auto pass
+def expire(g, extra=0.1):
+    g.sync_timer()
+    g.clock[0] = g.s["timer_start"] + g.s["settings"]["turn_timer"] + extra
+
+
+def test_timed_out_only_after_deadline_and_only_while_waiting():
+    g = make_game()
+    assert not g.timed_out()
+    g.clock[0] += 9.9
+    assert not g.timed_out()
+    g.clock[0] += 0.2
+    assert g.timed_out()
+    g.set_settings(turn_timer=0)
+    assert not g.timed_out()
+    g.set_settings(turn_timer=10)
+    g.solve_start()  # solving: nobody is on the clock
+    g.clock[0] += 999
+    assert not g.timed_out()
+
+
+def test_timeout_passes_the_turn_without_touching_money():
+    g = make_game()
+    spin(g, 1)  # Ann lands on $1000 and must call a consonant
+    g.s["players"][0]["round"] = 700
+    expire(g)
+    assert g.timed_out()
+    g.timeout()
+    assert g.player["name"] == "Bob" and g.s["phase"] == "turn" and not g.s["free"]
+    assert g.s["players"][0]["round"] == 700
+    assert "Time's up" in g.s["message"] and g.s["events"][-1]["type"] == "timeout"
+    assert timer(g)["left"] == 10.0  # Bob is on a fresh clock
+    with pytest.raises(GameError):
+        g.solve_start(); g.timeout()  # not allowed while solving
+
+
+def test_timeout_during_vowel_purchase_costs_nothing():
+    g = make_game()
+    g.s["players"][0]["round"] = 500
+    g.buy_vowel()
+    expire(g)
+    g.timeout()
+    assert g.s["players"][0]["round"] == 500 and g.player["name"] == "Bob"
+
+
+def test_single_player_timeout_keeps_the_turn():
+    g = make_game(players=("Solo",))
+    expire(g)
+    g.timeout()
+    assert g.player["name"] == "Solo" and "Still your turn" in g.s["message"]
+
+
+def test_timer_pauses_after_a_full_round_of_timeouts_and_resumes_on_action():
+    g = make_game()  # 3 players -> pauses after 3 in a row
+    for i in range(3):
+        assert timer(g) is not None
+        expire(g)
+        g.timeout()
+    assert timer(g) is None and g.timer_paused()
+    assert "paused" in g.s["message"]
+    g.clock[0] += 999
+    assert not g.timed_out()  # no more nagging
+    g.pass_turn()  # any real action wakes it up
+    assert not g.timer_paused() and timer(g)["left"] == 10.0 and g.s["idle_timeouts"] == 0
+
+
+def test_a_real_action_between_timeouts_resets_the_streak():
+    g = make_game()
+    expire(g); g.timeout()
+    expire(g); g.timeout()
+    g.pass_turn()
+    expire(g); g.timeout()
+    assert not g.timer_paused() and g.s["idle_timeouts"] == 1
+
+
+def test_undo_reverses_a_timeout():
+    g = make_game()
+    expire(g)
+    g.timeout()
+    g.undo()
+    assert g.player["name"] == "Ann" and g.s["idle_timeouts"] == 0
+    assert timer(g)["left"] == 10.0
+
+
+def test_server_timer_tick_ends_turn_and_logs_it(tmp_path):
+    import asyncio
+    app = create_app(tmp_path)
+    game = app.state.game
+    clock = [5000.0]
+    game.now = lambda: clock[0]
+    c = TestClient(app)
+    for n in ("Ann", "Bob"):
+        post(c, type="add_player", name=n)
+    post(c, type="new_puzzle")
+    assert asyncio.run(app.state.timer_tick()) is False
+    clock[0] += 10.5
+    assert asyncio.run(app.state.timer_tick()) is True
+    state = c.get("/api/state").json()
+    assert state["turn"] == 1 and state["events"][-1]["type"] == "timeout"
+    assert asyncio.run(app.state.timer_tick()) is False  # Bob has a fresh 10s
+    assert any(r["event"] == "timeout" for r in read_log(tmp_path))
+
+
+# ---------------------------------------------------------------- on-screen options
+def opts(g):
+    c = g.public_state()["choices"]
+    return c["who"], {o["id"]: o["state"] for o in c["options"]}, [o["label"] for o in c["options"]]
+
+
+def test_options_idle_and_round_over():
+    g = Game(rng=random.Random(1))
+    assert opts(g)[0] is None and opts(g)[1] == {"wait": "info"}
+    g = make_game()
+    g.solve_start(); g.solve_result(True)
+    assert opts(g)[1] == {"over": "info"}
+
+
+def test_options_at_start_of_turn_show_what_is_available():
+    g = make_game()
+    who, states, labels = opts(g)
+    assert who == "Ann"
+    assert states == {"spin": "ok", "vowel": "no", "solve": "ok"}  # no money yet: vowel is crossed out
+    assert labels[1].startswith("BUY A VOWEL $250") and labels[1].endswith("✕")
+    g.s["players"][0]["round"] = 250
+    assert opts(g)[1]["vowel"] == "ok"
+
+
+def test_options_hide_spin_when_only_vowels_remain():
+    g = make_game(phrase="AI")
+    g.s["players"][0]["round"] = 500
+    assert opts(g)[1] == {"spin": "no", "vowel": "ok", "solve": "ok"}
+    g = make_game(phrase="MY")  # no vowels at all: vowel can't be bought even with money
+    g.s["players"][0]["round"] = 500
+    assert opts(g)[1]["vowel"] == "no" and opts(g)[1]["spin"] == "ok"
+
+
+def test_options_for_consonant_vowel_free_play_and_solving():
+    g = make_game()
+    spin(g, 1)
+    who, states, labels = opts(g)
+    assert states == {"consonant": "info"} and labels == ["CALL A CONSONANT - $1000 EACH"]
+    assert g.public_state()["free"] is False
+    g.guess("L")
+    g.buy_vowel()
+    assert opts(g)[2] == [f"CALL A VOWEL (${VOWEL_COST})"]
+    g.guess("O")
+    g.solve_start()
+    assert opts(g)[2] == ["SOLVE THE PUZZLE!"]
+    g.cancel()
+    spin(g, 4)  # FREE PLAY
+    assert opts(g)[2] == ["ANY LETTER - FREE PLAY!"] and g.public_state()["free"] is True

@@ -21,6 +21,8 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, m
 
 #status { border-color: var(--acc); }
 #turnline { font-size: 20px; font-weight: 700; }
+#timerline { font-weight: 700; margin-top: 4px; min-height: 20px; color: #7fe3a8; }
+#timerline.low { color: #ffb347; } #timerline.out { color: #ff6b63; }
 #hintline { color: var(--mut); margin-top: 2px; min-height: 18px; }
 #answer { margin-top: 8px; font: 700 20px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 2px; color: #7fe3a8; }
 

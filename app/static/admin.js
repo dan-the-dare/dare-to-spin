@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const VOWELS = 'AEIOU';
-  let S = null, spinUntil = 0, spinTimer = null;
+  let S = null, spinUntil = 0, spinTimer = null, timerEnd = null, timerSecs = 0, timerPaused = false;
 
   // ---------- api
   let toastTimer;
@@ -81,6 +81,7 @@
     // settings (don't clobber what's being edited)
     const set = (el, fn) => { if (document.activeElement !== el) fn(el); };
     set($('volume'), (e) => (e.value = s.settings.volume));
+    set($('turntimer'), (e) => (e.value = s.settings.turn_timer));
     $('muted').checked = s.settings.muted;
     $('camon').checked = s.settings.camera.enabled;
     $('mirror').checked = s.settings.camera.mirror;
@@ -101,6 +102,9 @@
       if (m.type !== 'state') return;
       S = m;
       spinUntil = Date.now() + m.spin_left * 1000;
+      timerEnd = m.timer ? Date.now() + m.timer.left * 1000 : null;
+      timerSecs = m.timer ? m.timer.seconds : 0;
+      timerPaused = !!m.timer_paused;
       clearTimeout(spinTimer);
       if (m.spin_left > 0) spinTimer = setTimeout(render, m.spin_left * 1000 + 50);
       render();
@@ -188,6 +192,7 @@
   // settings
   const cam = () => ({ enabled: $('camon').checked, mirror: $('mirror').checked, device_id: $('camsel').value });
   $('volume').oninput = () => act('set_settings', { volume: +$('volume').value });
+  $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 10 : +$('turntimer').value });
   $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
   $('camon').onchange = $('mirror').onchange = $('camsel').onchange = () => act('set_settings', { camera: cam() });
   $('b-sfx').onclick = () => act('sfx', { name: $('sfxsel').value });
@@ -206,6 +211,16 @@
   // preview scaling
   function fitPreview() { const p = $('preview'); p.firstElementChild.style.transform = `scale(${p.clientWidth / 720})`; }
   addEventListener('resize', fitPreview); fitPreview();
+
+  // countdown readout next to the status (the display page shows the bar and plays the chime)
+  setInterval(() => {
+    const el = $('timerline');
+    if (timerEnd === null) { el.textContent = timerPaused ? '⏱ Timer paused - nobody has acted. Do anything to resume.' : ''; el.className = timerPaused ? 'low' : ''; return; }
+    const left = (timerEnd - Date.now()) / 1000;
+    if (left <= 0) { el.textContent = "⏱ Time's up"; el.className = 'out'; return; }
+    el.textContent = '⏱ ' + Math.ceil(Math.min(left, timerSecs)) + 's';
+    el.className = left <= timerSecs * 0.3 ? 'low' : '';
+  }, 200);
 
   connect();
 })();

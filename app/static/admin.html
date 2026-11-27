@@ -17,6 +17,7 @@
   <section class="col">
     <div class="card" id="status">
       <div id="turnline">—</div>
+      <div id="timerline"></div>
       <div id="hintline"></div>
       <div id="answer"></div>
     </div>
@@ -81,15 +82,17 @@
     </div>
 
     <div class="card">
-      <h2>Sound &amp; camera</h2>
+      <h2>Sound, camera &amp; timer</h2>
       <div class="formrow"><label>Volume</label><input type="range" id="volume" min="0" max="1" step="0.05">
         <label><input type="checkbox" id="muted"> mute</label></div>
+      <div class="formrow"><label>Timer</label><input type="number" id="turntimer" min="0" max="300" step="1" style="width:70px">
+        <small class="muted">seconds per turn (0 = off). When time runs out it chimes and passes the turn.</small></div>
       <div class="formrow"><label>Test</label>
         <select id="sfxsel">
           <option value="ding">Correct letter</option><option value="buzz">Wrong letter</option>
           <option value="bankrupt">Bankrupt</option><option value="lose">Lose a turn</option>
           <option value="vowel">Buy vowel</option><option value="free">Free play</option>
-          <option value="puzzle">New puzzle</option><option value="solve">Solved!</option>
+          <option value="timeup">Time's up</option><option value="puzzle">New puzzle</option><option value="solve">Solved!</option>
         </select><button id="b-sfx">Play on display</button></div>
       <div class="formrow"><label><input type="checkbox" id="camon"> Use my camera as the background</label>
         <label><input type="checkbox" id="mirror"> mirror</label></div>
