@@ -46,7 +46,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #wheel { position: absolute; left: 4px; top: 372px; width: 268px; height: 268px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
 
 /* ---- players ---- */
-#players { position: absolute; left: 282px; top: 376px; width: 430px; height: 186px; display: flex; flex-direction: column; gap: 4px; justify-content: flex-start; }
+#players { position: absolute; left: 282px; top: 376px; width: 420px; height: 186px; display: flex; flex-direction: column; gap: 4px; justify-content: flex-start; }
 .pl { flex: 1; min-height: 0; max-height: 40px; border-radius: 10px; box-sizing: border-box; padding: 0 12px; color: #fff;
   border: 3px solid rgba(255,255,255,.25); transition: transform .25s, box-shadow .25s;
   display: flex; align-items: center; gap: 8px; }
@@ -56,7 +56,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .pl.c3 { background: linear-gradient(#35c46a, #12713a); }
 .pl.c4 { background: linear-gradient(#b05cff, #5f21a8); }
 .pl.c5 { background: linear-gradient(#ff9a3a, #b05a00); }
-.pl.active { transform: scale(1.05); border-color: #fff; box-shadow: 0 0 18px 4px rgba(255,255,255,.75); z-index: 2; }
+.pl.active { transform: scale(1.04); border-color: #fff; box-shadow: 0 0 18px 4px rgba(255,255,255,.75); z-index: 2; }
 .pl .name { flex: 1; min-width: 0; font: 900 22px/1 Impact, "Arial Black", sans-serif; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl .total { font-size: 13px; opacity: .9; font-weight: bold; white-space: nowrap; }
 .pl .round { min-width: 92px; text-align: right; font: 900 26px/1 "Arial Black", sans-serif; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
@@ -67,3 +67,25 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #gate { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: rgba(0,0,0,.6); color: #fff; font: bold 32px Arial, sans-serif; }
 #gate.hide { display: none; }
+
+/* ---- helper robot (robot.js) ---- */
+#robot { position: absolute; left: 0; top: 0; z-index: 6; display: none; pointer-events: none;
+  transition: transform .42s cubic-bezier(.3, 1.35, .5, 1); filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+#robot svg { width: 100%; height: 100%; overflow: visible; transform-origin: 50% 100%; }
+#robot svg.walking { animation: rb-walk .22s ease-in-out infinite alternate; }
+#robot svg.trip { animation: rb-trip .56s ease-out; }
+#rb-ant { transform-box: fill-box; transform-origin: 50% 100%; animation: rb-ant 1.1s ease-in-out infinite alternate; }
+@keyframes rb-walk { from { transform: rotate(-6deg) translateY(0); } to { transform: rotate(6deg) translateY(-3px); } }
+@keyframes rb-trip { 0% { transform: rotate(0); } 30% { transform: rotate(24deg) translateY(4px); } 60% { transform: rotate(-12deg); } 100% { transform: rotate(0); } }
+@keyframes rb-ant { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+#rb-bubble { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px) scale(.6); opacity: 0; white-space: nowrap;
+  background: #fff; color: #222; border: 2px solid #55627a; border-radius: 12px; padding: 2px 9px;
+  font: bold 17px/1.2 Arial, sans-serif; transition: opacity .15s, transform .15s; }
+#rb-bubble.show { opacity: 1; transform: translate(-50%, 4px) scale(1); }
+.cell.bonk { animation: bonk .45s ease-out; }
+@keyframes bonk { 0%, 100% { transform: none; } 20% { transform: translateY(-5px) rotate(-6deg); } 50% { transform: rotate(5deg); } 75% { transform: rotate(-3deg); } }
+.rb-bolt { position: absolute; z-index: 6; width: 9px; height: 9px; border-radius: 50%; background: #9aa5b8; border: 2px solid #55627a;
+  animation: rb-bolt 1s cubic-bezier(.5, 0, 1, .6) forwards; }
+@keyframes rb-bolt { to { transform: translate(-14px, 150px) rotate(540deg); opacity: .2; } }
+.rb-heart { position: absolute; top: 0; color: #ff4d6d; font-size: 26px; text-shadow: 0 0 6px #fff; opacity: 0; animation: rb-heart 1.9s ease-out forwards; }
+@keyframes rb-heart { 0% { transform: translateY(10px) scale(.5); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-70px) scale(1.2); opacity: 0; } }

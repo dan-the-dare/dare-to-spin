@@ -116,7 +116,7 @@
   const EMPTY = [12, 14, 14, 12].map((n) => Array.from({ length: n }, () => ({ c: '', s: 'off' })));
 
   function buildBoard(board, animate) {
-    boardEl.innerHTML = ''; cells = [];
+    boardEl.innerHTML = ''; cells = []; queue.length = 0;
     const order = [];
     (board.length ? board : EMPTY).forEach((row) => {
       const r = document.createElement('div'); r.className = 'row'; const rc = [];
@@ -138,16 +138,44 @@
       buildBoard(st.board, !first && st.puzzle_id);
       return;
     }
-    let n = 0;
+    const fresh = [];
     st.board.forEach((row, ri) => row.forEach((c, ci) => {
       const el = cells[ri] && cells[ri][ci];
       if (!el || c.s !== 'shown' || el.dataset.s !== 'hidden') return;
       el.dataset.s = 'shown';
-      setTimeout(() => {
-        el.textContent = c.c; el.classList.add('flip');
-        if (!fast) SFX.ding();
-      }, n++ * (fast ? 140 : 750));
+      fresh.push({ el, c: c.c });
     }));
+    if (fast) {                              // solved / revealed: no robot, just flip them all quickly
+      fresh.forEach((f, i) => setTimeout(() => reveal(f), i * 140));
+    } else if (fresh.length) {               // the robot taps them in whatever order it feels like
+      for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
+      queue.push(...fresh);
+      runQueue();
+    }
+  }
+
+  // ---------- robot letter reveals
+  const queue = [];
+  let running = false;
+  function reveal(f) {
+    if (!f.el.isConnected || f.el.textContent) return;
+    f.el.textContent = f.c; f.el.classList.add('flip'); SFX.ding();
+  }
+  const allTiles = () => cells.flat().filter((e) => e.dataset.s !== 'off');
+  async function runQueue() {
+    if (running) return;
+    running = true;
+    try {
+      do {
+        while (queue.length) {
+          const f = queue.shift();
+          if (!f.el.isConnected) continue;
+          try { await Robot.tap(f.el, () => reveal(f), allTiles()); }
+          catch (e) { console.warn('robot failed', e); reveal(f); }   // never leave a tile hidden
+        }
+        try { await Robot.leave(); } catch (e) { console.warn('robot leave failed', e); }
+      } while (queue.length);
+    } finally { running = false; }
   }
 
   // ---------- players / text

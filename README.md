@@ -53,6 +53,12 @@ twice or echo, use headphones.
 5. Bankrupt, Lose a Turn and Free Play wedges are handled automatically. **Undo** reverses the last step,
    and every score is editable if you need to fix something.
 
+**The robot:** a small, clumsy robot walks on and taps each correct letter to reveal it (in whatever order it
+feels like). It sometimes taps the wrong tile first, trips, or drops a bolt. About 1 appearance in 20 it wears a
+"send a heart me!" sash and hangs around for a couple of seconds. It only appears when letters are revealed, and
+a solve just flips the board without it. To preview: add `?sash=1` (always sash) or `?sash=0` (never) to the
+display URL.
+
 The game state is saved to `data/` so a restart keeps your players and puzzles.
 
 ## Notes
