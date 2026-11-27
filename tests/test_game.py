@@ -638,3 +638,10 @@ def test_language_over_the_api(tmp_path):
     assert client.post("/api/action", json={"type": "new_puzzle", "random": True}).status_code == 200
     assert client.get("/api/state").json()["puzzle_lang"] == "es"
     assert "| es" in client.get("/api/puzzles/export").json()["text"]
+
+
+def test_old_saves_with_camera_settings_still_load(tmp_path):
+    import json as _json
+    (tmp_path / "game.json").write_text(_json.dumps({"settings": {"volume": 0.3, "camera": {"enabled": True, "device_id": "x", "mirror": True}}}))
+    st = TestClient(create_app(tmp_path)).get("/api/state").json()
+    assert st["settings"]["volume"] == 0.3 and "camera" not in st["settings"]

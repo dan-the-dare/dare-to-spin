@@ -86,14 +86,7 @@
     set($('language'), (e) => (e.value = s.settings.language));
     set($('turntimer'), (e) => (e.value = s.settings.turn_timer));
     $('muted').checked = s.settings.muted;
-    $('camon').checked = s.settings.camera.enabled;
-    $('mirror').checked = s.settings.camera.mirror;
     set($('wedges'), (e) => (e.value = s.wedge_text));
-    const sel = $('camsel');
-    if (s.settings.camera.device_id && ![...sel.options].some((o) => o.value === s.settings.camera.device_id)) {
-      sel.add(new Option('Saved camera', s.settings.camera.device_id));
-    }
-    sel.value = s.settings.camera.device_id || '';
   }
 
   // ---------- websocket
@@ -194,24 +187,12 @@
   };
 
   // settings
-  const cam = () => ({ enabled: $('camon').checked, mirror: $('mirror').checked, device_id: $('camsel').value });
   $('volume').oninput = () => act('set_settings', { volume: +$('volume').value });
   $('language').onchange = () => act('set_settings', { language: $('language').value });
   $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 10 : +$('turntimer').value });
   $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
-  $('camon').onchange = $('mirror').onchange = $('camsel').onchange = () => act('set_settings', { camera: cam() });
   $('b-sfx').onclick = () => act('sfx', { name: $('sfxsel').value });
   $('b-wedges').onclick = () => act('set_wedges', { text: $('wedges').value }).then((r) => r && toast('Wheel saved'));
-  $('b-cams').onclick = async () => {
-    try {
-      const tmp = await navigator.mediaDevices.getUserMedia({ video: true });
-      tmp.getTracks().forEach((t) => t.stop());   // release so the display page can use it
-      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
-      const sel = $('camsel'); sel.innerHTML = '<option value="">Default camera</option>';
-      devs.forEach((d, i) => sel.add(new Option(d.label || `Camera ${i + 1}`, d.deviceId)));
-      toast(`Found ${devs.length} camera(s) - pick one`);
-    } catch (e) { toast('Camera access blocked: ' + e.message); }
-  };
 
   // preview scaling
   function fitPreview() { const p = $('preview'); p.firstElementChild.style.transform = `scale(${p.clientWidth / 720})`; }

@@ -1,12 +1,12 @@
 # Dare to Spin
 
 A wheel-and-puzzle game you run on a live stream. You control it from a web page; the board, spinning
-wheel and scores are drawn **over your camera** in a **vertical (9:16) video** made for phone viewing.
-All game graphics sit in the top half of the frame, so your face stays visible below.
+wheel and scores appear in a single game panel that you layer **over your camera inside TikTok LIVE Studio**,
+in a vertical (9:16) stream made for phone viewing. The game itself never touches your camera.
 
 ```
- Admin page (you) ──► Python server ──► Display window (9:16) ──► TikTok LIVE Studio "Window Capture" ──► your stream
- /admin               game rules         /display, shows your camera
+ Admin page (you) ──► Python server ──► Game panel window ──► TikTok LIVE Studio: Window Capture
+ /admin               game rules         /display (720x640)     layered over your camera ──► your stream
 ```
 
 ## 1. Install (Windows)
@@ -20,14 +20,13 @@ macOS/Linux: `./run.sh`.
 
 ## 2. Set up the stream (TikTok LIVE Studio)
 
-1. Double-click **`display.bat`**. A narrow, tall window opens (the game display, 9:16). Click once inside it
-   to enable sound. Edit the size in `display.bat` if it doesn't fit your screen; keep it roughly 9:16.
-2. In the admin page, tick *Use my camera as the background*, click *Detect cameras*, and pick your webcam.
-   The display window now shows your camera with the game on top.
-   (Only one app can use a webcam at a time, so don't also add the webcam as a source in LIVE Studio.)
-3. In TikTok LIVE Studio, choose a **portrait** layout, then add a source: **Add source → Window Capture**,
-   and select the *Dare to Spin* window. Resize it to fill the whole canvas (crop off the title bar and
-   any black edges if they show).
+1. In TikTok LIVE Studio, choose a **portrait** layout and add your **camera** as a source (it can fill the
+   whole canvas; LIVE Studio's own camera source is the sharpest option).
+2. Double-click **`display.bat`**. The game panel opens in its own window. Click once inside it to enable
+   sound. Edit the size in `display.bat` if it doesn't fit your screen; keep it roughly 9:8, and bigger is sharper.
+3. In LIVE Studio add a source: **Add source → Window Capture**, and select the *Dare to Spin* window. Place it
+   over the **top** of the canvas, full width (crop off the title bar if it shows). It is the same width as a
+   portrait canvas and about half as tall, so it covers the top half and leaves your face visible below.
 4. Make sure your **microphone** is on in the audio mixer so viewers hear you.
 5. Go live.
 
@@ -41,7 +40,7 @@ twice or echo, use headphones.
 
 ## 3. Running a game
 
-1. **Players**: add everyone on the admin page (up to 6 fit in the top half).
+1. **Players**: add everyone on the admin page (up to 6 fit on the panel).
 2. **Puzzles**: paste a list into the Puzzle list box, one per line: `Category | PHRASE | optional hint`
    (a few samples are pre-loaded). Phrases must fit the 12/14/14/12 board. You can also import/export files.
    Add a 4th column `en` or `es` to say which language a puzzle is in (default English, or whatever the
@@ -61,7 +60,7 @@ out, letters that can't be called right now faded) and a panel with the current 
 VOWEL ($250) and SOLVE, with unavailable ones crossed out (for example a vowel when they can't afford one). During
 a spin it says what to call next, such as "CALL A CONSONANT - $900 EACH".
 
-**Languages:** pick *Game language* under *Language, sound, camera & timer*: **English**, **Español** or
+**Languages:** pick *Game language* under *Language, sound & timer*: **English**, **Español** or
 **Spanglish**. Spanglish shows every on-screen text twice (English on top, Spanish below): messages, the player's
 options, wheel wedges, the category, "BANK / BANCO" and the sound prompt. When you show the hint it also says
 whether the puzzle is an **ENGLISH PUZZLE / ACERTIJO EN INGLÉS** or a **SPANISH PUZZLE / ACERTIJO EN ESPAÑOL**
@@ -75,7 +74,7 @@ a countdown bar runs on the display (default **10 seconds**, starts when the whe
 the display plays one soft two-note chime and the turn **passes automatically** to the next player (no money is
 lost, and a pending vowel purchase isn't charged). *Undo* reverses an automatic pass. If a whole round of turns
 passes with nobody acting, the timer pauses so a host who stepped away isn't nagged; any action resumes it.
-Change the length (0 = off) under *Sound, camera & timer* in the admin page.
+Change the length (0 = off) under *Language, sound & timer* in the admin page.
 
 **The robot:** a small, clumsy robot walks on and taps each correct letter to reveal it (in whatever order it
 feels like). It sometimes taps the wrong tile first, trips, or drops a bolt. About 1 appearance in 20 it wears a

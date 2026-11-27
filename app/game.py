@@ -119,7 +119,6 @@ def default_settings() -> dict:
         "muted": False,
         "language": "en",  # en | es | spanglish (on-screen text; Spanglish shows both)
         "turn_timer": DEFAULT_TURN_SECONDS,  # seconds a player gets to act; 0 = no timer
-        "camera": {"enabled": True, "device_id": "", "mirror": True},
     }
 
 
@@ -155,7 +154,7 @@ class Game:
         self.s = fresh_state()
         if state:
             settings = {**default_settings(), **state.get("settings", {})}
-            settings["camera"] = {**default_settings()["camera"], **state.get("settings", {}).get("camera", {})}
+            settings.pop("camera", None)  # old saves: the game no longer shows a camera
             self.s.update(state)
             self.s["settings"] = settings
             if "msg" not in state:
@@ -472,7 +471,7 @@ class Game:
         self.s["wedge"] = None
         self.s["spin"] = None
 
-    def set_settings(self, volume=None, muted=None, camera=None, turn_timer=None, language=None):
+    def set_settings(self, volume=None, muted=None, turn_timer=None, language=None):
         st = self.s["settings"]
         if language is not None:
             if language not in i18n.LANGS:
@@ -488,8 +487,6 @@ class Game:
             st["volume"] = max(0.0, min(1.0, float(volume)))
         if muted is not None:
             st["muted"] = bool(muted)
-        if camera:
-            st["camera"].update({k: camera[k] for k in ("enabled", "device_id", "mirror") if k in camera})
 
     def undo(self):
         if not self._undo:

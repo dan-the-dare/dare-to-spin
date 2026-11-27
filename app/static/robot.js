@@ -72,7 +72,7 @@ const Robot = (() => {
     (function f(now) { const p = Math.min(1, (now - t0) / ms); fn(ease(p)); p < 1 ? requestAnimationFrame(f) : res(); })(t0);
   });
 
-  function rect(e) {      // element box in 720x1280 stage coordinates (works while the stage is scaled)
+  function rect(e) {      // element box in 720x640 stage coordinates (works while the stage is scaled)
     const sr = stage.getBoundingClientRect(), k = sr.width / 720, r = e.getBoundingClientRect();
     return { x: (r.left - sr.left) / k, y: (r.top - sr.top) / k, w: r.width / k, h: r.height / k };
   }

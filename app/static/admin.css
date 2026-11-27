@@ -41,8 +41,8 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, m
 .pz input { width: 100%; padding: 3px 6px; font-size: 13px; } .pz.used input { opacity: .45; }
 .pz button { padding: 3px 7px; font-size: 12px; }
 #bulkres { font-size: 12px; margin-top: 6px; color: #f0a79f; white-space: pre-wrap; }
-#preview { width: 100%; max-width: 270px; margin: 0 auto; aspect-ratio: 9 / 16; position: relative; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); }
-#preview iframe { position: absolute; left: 0; top: 0; width: 720px; height: 1280px; border: 0; transform-origin: 0 0; pointer-events: none; }
+#preview { width: 100%; max-width: 440px; margin: 0 auto; aspect-ratio: 9 / 8; position: relative; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); }
+#preview iframe { position: absolute; left: 0; top: 0; width: 720px; height: 640px; border: 0; transform-origin: 0 0; pointer-events: none; }
 #toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: var(--bad); padding: 8px 16px; border-radius: 8px;
   font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5; max-width: 90vw; }
 #toast.show { opacity: 1; }

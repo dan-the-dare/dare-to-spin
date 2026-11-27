@@ -1,16 +1,15 @@
 (() => {
   const q = new URLSearchParams(location.search);
-  const NO_CAM = q.get('cam') === '0';
   const FORCE_MUTE = q.get('mute') === '1';
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
 
-  // ---------- scale 720x1280 portrait stage to the window (any 9:16 window fills it exactly)
+  // ---------- scale the 720x640 game panel to fill the window (any window of that shape fits it exactly)
   function fit() {
-    const s = Math.min(innerWidth / 720, innerHeight / 1280);
+    const s = Math.min(innerWidth / 720, innerHeight / 640);
     stage.style.transform = `scale(${s})`;
     stage.style.left = (innerWidth - 720 * s) / 2 + 'px';
-    stage.style.top = (innerHeight - 1280 * s) / 2 + 'px';
+    stage.style.top = (innerHeight - 640 * s) / 2 + 'px';
   }
   addEventListener('resize', fit); fit();
 
@@ -239,30 +238,6 @@
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // ---------- camera
-  const cam = $('cam'), slot = $('camslot');
-  let camKey = '', camStream = null;
-  async function applyCamera(cfg) {
-    const key = JSON.stringify(cfg) + NO_CAM;
-    cam.style.transform = cfg.mirror ? 'scaleX(-1)' : 'none';
-    if (key === camKey) return;
-    camKey = key;
-    if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
-    slot.classList.remove('hascam');
-    if (!cfg.enabled || NO_CAM || !navigator.mediaDevices) return;
-    // portrait stage: ask for 9:16 first, otherwise take the webcam's native frame and let object-fit crop it
-    const size = { width: { ideal: 720 }, height: { ideal: 1280 }, aspectRatio: { ideal: 9 / 16 } };
-    try {
-      try {
-        camStream = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...(cfg.device_id ? { deviceId: { exact: cfg.device_id } } : {}) }, audio: false });
-      } catch (e) {
-        camStream = await navigator.mediaDevices.getUserMedia({ video: size, audio: false });
-      }
-      cam.srcObject = camStream;
-      slot.classList.add('hascam');
-    } catch (e) { console.warn('Camera unavailable:', e); }
-  }
-
   // ---------- turn timer bar (server says how long is left; we count down locally. The server ends the turn and
   // sends a 'timeout' event, which plays the chime)
   const timerEl = $('timer'), timerFill = $('timerfill'), timerTxt = $('timertxt');
@@ -312,7 +287,6 @@
       (st.hint_tag && st.hint ? ' &middot; ' : '') + esc(st.hint || '');
     $('msg').textContent = st.message || '';
     SFX.setVolume(st.settings.volume, st.settings.muted || FORCE_MUTE);
-    applyCamera(st.settings.camera);
   }
 
   function onState(st) {
