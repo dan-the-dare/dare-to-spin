@@ -288,7 +288,8 @@
   function renderChoices(st, spinning) {
     const c = st.choices;
     const chips = spinning ? [{ label: tr('spinning', '\n'), state: 'info' }] : c.options;
-    $('choices').className = LANG === 'spanglish' ? 'bi' : '';
+    const many = !spinning && chips.length >= 3 && chips[0].id === 'consonant';   // after a hit: keep guessing + vowel + solve
+    $('choices').className = (LANG === 'spanglish' ? 'bi' : '') + (many ? ' many' : '');
     $('choices').innerHTML =
       (c.who ? `<div class="who c${c.turn % 6}">${esc(c.who)}</div>` : '') +
       chips.map((o) => `<div class="chip ${o.state}${o.id ? ' o-' + o.id : ''}">${esc(o.label)}</div>`).join('');

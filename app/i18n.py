@@ -58,6 +58,7 @@ TEXT = {
     "c_spin": ("SPIN", "GIRAR"),
     "c_vowel": ("BUY A VOWEL ${cost}", "COMPRAR VOCAL ${cost}"),
     "c_solve": ("SOLVE", "RESOLVER"),
+    "c_again": ("CONSONANT {label}", "CONSONANTE {label}"),
     "c_free": ("ANY LETTER - FREE PLAY!", "¡CUALQUIER LETRA - JUEGO LIBRE!"),
     "c_consonant": ("CALL A CONSONANT - {label} EACH", "DI UNA CONSONANTE - {label} C/U"),
     "c_callvowel": ("CALL A VOWEL (${cost})", "DI UNA VOCAL (${cost})"),

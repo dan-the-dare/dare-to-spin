@@ -52,6 +52,8 @@ twice or echo, use headphones.
 4. When a player says what they want to do:
    - **Spin** → the wheel spins on the display and lands on a wedge → click the letter they call
      (or just press the key). Consonants pay the wedge value × count.
+     After a correct consonant the player keeps the turn and can call **more consonants at the same value**
+     without spinning again (or spin, buy a vowel or solve instead). A wrong letter passes the turn.
    - **Buy vowel** ($250) → click the vowel.
    - **Solve** → then **Correct** / **Incorrect** (you judge the spelling).
 5. Bankrupt, Lose a Turn and Free Play wedges are handled automatically. The wheel also has four **fun spaces**:

@@ -155,6 +155,7 @@ def fresh_state() -> dict:
         "wedges": parse_wedges(DEFAULT_WEDGE_TEXT),
         "wedge": None,  # index of the wedge the wheel last landed on
         "free": False,
+        "chain": False,  # a consonant just scored: the player may keep calling consonants at the same value
         "spin": None,  # {seq, index, turns, offset, duration}
         "spin_seq": 0,
         "spin_ends_at": 0.0,
@@ -243,6 +244,12 @@ class Game:
 
     def _next_player(self):
         self.s["turn"] = (self.s["turn"] + 1) % len(self.s["players"])
+        self.s["chain"] = False
+
+    def _at_menu(self) -> bool:
+        """The player is choosing what to do: the normal turn menu, or right after a correct consonant."""
+        s = self.s
+        return s["phase"] == "turn" or (s["phase"] == "consonant" and s["chain"])
 
     def _check_idx(self, index: int):
         if not 0 <= index < len(self.s["players"]):
@@ -306,6 +313,7 @@ class Game:
         self._check_idx(index)
         self._snap()
         self.s["turn"] = index
+        self.s["chain"] = False
         if self.s["phase"] in ("consonant", "vowel", "solving", "fun"):
             self.s["phase"] = "turn"
         self._say("turn_of", name=self.player["name"])
@@ -339,6 +347,7 @@ class Game:
         s["hint_visible"] = False
         s["wedge"] = None
         s["free"] = False
+        s["chain"] = False
         s["phase"] = "turn"
         for p in s["players"]:
             p["round"] = 0
@@ -363,7 +372,7 @@ class Game:
     def spin(self, index: int | None = None):
         self._require_puzzle_live()
         self._require_not_spinning()
-        if self.s["phase"] != "turn":
+        if not self._at_menu():
             raise GameError("Finish the current action first")
         if not any(c not in VOWELS for c in self._hidden_letters()):
             raise GameError("No consonants left - buy a vowel or solve")
@@ -385,6 +394,7 @@ class Game:
         }
         s["spin_ends_at"] = self.now() + duration + 0.6
         s["wedge"] = index
+        s["chain"] = False
         w = s["wedges"][index]
         name = self.player["name"]
         s["free"] = False
@@ -428,13 +438,14 @@ class Game:
     def buy_vowel(self):
         self._require_puzzle_live()
         self._require_not_spinning()
-        if self.s["phase"] != "turn":
+        if not self._at_menu():
             raise GameError("Finish the current action first")
         if self.player["round"] < VOWEL_COST:
             raise GameError(f"Not enough money - a vowel costs ${VOWEL_COST}")
         if not any(c in VOWELS for c in self._hidden_letters()):
             raise GameError("No vowels left in the puzzle")
         self._snap()
+        self.s["chain"] = False
         self.s["phase"] = "vowel"
         self._say("buy_vowel", name=self.player["name"], cost=VOWEL_COST)
 
@@ -473,9 +484,15 @@ class Game:
             else:
                 self._say("hit_keep", count=count, letter=letter, s="s" if count > 1 else "", name=name)
             self._event("letter", letter=letter, count=count)
-            s["phase"] = "turn"
-            s["free"] = False
-            if not self._hidden_letters():
+            hidden = self._hidden_letters()
+            more = any(c not in VOWELS for c in hidden) or (s["free"] and bool(hidden))
+            if phase == "consonant" and more:
+                s["chain"] = True  # keep going: same wedge (or free play), call another letter
+            else:
+                s["phase"] = "turn"
+                s["free"] = False
+                s["chain"] = False
+            if not hidden:
                 self._say_more("board_full")
         else:
             self._event("miss", letter=letter)
@@ -490,9 +507,10 @@ class Game:
     def solve_start(self):
         self._require_puzzle_live()
         self._require_not_spinning()
-        if self.s["phase"] != "turn":
+        if not self._at_menu():
             raise GameError("Finish the current action first")
         self._snap()
+        self.s["chain"] = False
         self.s["phase"] = "solving"
         self._say("solving", name=self.player["name"])
 
@@ -618,7 +636,13 @@ class Game:
                 options = [info("consonant", i18n.t("c_free", lang))]
             else:
                 wedge = s["wedges"][s["wedge"]]
-                options = [info("consonant", i18n.t("c_consonant", lang, label=wedge["label"]))]
+                options = [info("consonant", i18n.t("c_again" if s["chain"] else "c_consonant", lang, label=wedge["label"]))]
+            if s["chain"]:  # the player can also change what they do next
+                hidden = self._hidden_letters()
+                can_vowel = p["round"] >= VOWEL_COST and any(c in VOWELS for c in hidden)
+                options.append({"id": "vowel", "label": i18n.t("c_vowel", lang, cost=VOWEL_COST) + ("" if can_vowel else " \u2715"),
+                                "state": "ok" if can_vowel else "no"})
+                options.append({"id": "solve", "label": i18n.t("c_solve", lang), "state": "ok"})
         elif phase == "vowel":
             options = [info("vowel", i18n.t("c_callvowel", lang, cost=VOWEL_COST))]
         elif phase == "fun":
@@ -759,6 +783,7 @@ class Game:
             "settings": s["settings"],
             "timer": self._timer_view(),
             "free": s["free"],
+            "chain": s["chain"],
             "choices": self.choices(),
             "fun": self._fun_view(),
             "timer_frozen": s["timer_frozen"],

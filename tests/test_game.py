@@ -63,7 +63,7 @@ def test_consonant_scores_per_letter_and_keeps_turn():
     spin(g, 1)  # $1000
     g.guess("L")  # 3 L's
     assert g.player["name"] == "Ann" and g.player["round"] == 3000
-    assert g.s["phase"] == "turn"
+    assert g.s["phase"] == "consonant" and g.s["chain"]  # may keep calling consonants without spinning
 
 
 def test_wrong_consonant_passes_turn():
@@ -1053,3 +1053,85 @@ def test_a_saved_game_with_a_live_puzzle_and_no_players_loads_cleanly():
     g2 = Game(state)
     assert g2.s["phase"] == "idle"
     g2.public_state(); g2.admin_state()
+
+
+# ---------------------------------------------------------------- keep guessing after a correct consonant
+def test_correct_consonant_lets_the_player_keep_guessing_at_the_same_value():
+    g = make_game()  # HELLO WORLD
+    spin(g, 1)  # $1000
+    g.guess("L")  # 3 L's = $3000
+    assert g.player["name"] == "Ann" and g.s["phase"] == "consonant"
+    g.guess("W")  # 1 W at the same $1000, no new spin
+    assert g.player["round"] == 4000 and g.s["phase"] == "consonant" and g.player["name"] == "Ann"
+    assert g.public_state()["choices"]["options"][0]["label"] == "CONSONANT $1000"
+
+
+def test_a_wrong_consonant_ends_the_streak_and_passes_the_turn():
+    g = make_game()
+    spin(g, 1)
+    g.guess("L")
+    g.guess("Z")  # not in the puzzle
+    assert g.player["name"] == "Bob" and g.s["phase"] == "turn" and not g.s["chain"]
+
+
+def test_after_a_correct_consonant_the_player_can_still_spin_buy_a_vowel_or_solve():
+    g = make_game()
+    spin(g, 1); g.guess("L")
+    g.buy_vowel()  # $3000 banked, still Ann's turn
+    assert g.s["phase"] == "vowel" and not g.s["chain"]
+    g.guess("E")
+    assert g.s["phase"] == "turn"  # after a vowel it is the normal menu again
+    g2 = make_game()
+    spin(g2, 1); g2.guess("L")
+    g2.solve_start()
+    assert g2.s["phase"] == "solving"
+    g3 = make_game()
+    spin(g3, 1); g3.guess("L")
+    spin(g3, 0)  # spinning again is still allowed
+    assert g3.s["phase"] == "consonant" and not g3.s["chain"]
+
+
+def test_vowels_are_still_refused_while_calling_another_consonant():
+    g = make_game()
+    spin(g, 1); g.guess("L")
+    with pytest.raises(GameError, match="consonant"):
+        g.guess("E")
+
+
+def test_streak_ends_when_no_consonants_are_left():
+    g = make_game(phrase="AB")
+    spin(g, 1)
+    g.guess("B")  # the only consonant
+    assert g.s["phase"] == "turn" and not g.s["chain"]
+
+
+def test_free_play_keeps_going_after_a_hit_and_any_letter_works():
+    g = make_game()
+    set_wheel(g, "FREE PLAY, FREE PLAY, FREE PLAY, 500")
+    spin(g, 0)
+    g.guess("E")  # a vowel is fine in free play, and costs nothing
+    assert g.s["phase"] == "consonant" and g.s["free"] and g.player["name"] == "Ann"
+    g.guess("Z")  # a miss in free play keeps the turn
+    assert g.player["name"] == "Ann"
+
+
+def test_streak_state_resets_on_timeout_pass_and_new_puzzle():
+    g = make_game()
+    spin(g, 1); g.guess("L")
+    g.pass_turn()
+    assert not g.s["chain"] and g.s["phase"] == "turn"
+    g = make_game()
+    spin(g, 1); g.guess("L")
+    g.sync_timer(); expire(g); g.timeout()
+    assert not g.s["chain"] and g.s["phase"] == "turn" and g.player["name"] == "Bob"
+    g = make_game()
+    spin(g, 1); g.guess("L")
+    g.new_puzzle({"id": "n", "category": "", "phrase": "NEW ONE"})
+    assert not g.s["chain"] and g.s["phase"] == "turn"
+
+
+def test_undo_goes_back_out_of_a_streak():
+    g = make_game()
+    spin(g, 1); g.guess("L")
+    g.undo()
+    assert g.s["phase"] == "consonant" and not g.s["chain"] and g.player["round"] == 0

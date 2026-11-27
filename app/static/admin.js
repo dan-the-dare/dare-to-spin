@@ -28,7 +28,7 @@
     const wedge = s.wedge != null ? s.wedges[s.wedge] : null;
     const cashWedge = wedge && s.phase === 'consonant';
     const label = { idle: 'Add players, then start a puzzle', turn: 'SPIN, buy a vowel, or solve',
-      consonant: s.free ? 'FREE PLAY: call any letter' : `${wedge ? wedge.label : ''} - call a consonant`,
+      consonant: (s.chain ? (s.free ? 'Correct! Call another letter' : `Correct! ${wedge ? wedge.label : ''} - call another consonant`) + ', or spin / buy a vowel / solve' : s.free ? 'FREE PLAY: call any letter' : `${wedge ? wedge.label : ''} - call a consonant`),
       vowel: 'Call a vowel', solving: 'Judge the solution', fun: 'FUN SPACE - do it, then continue',
       round_over: 'Round over - next puzzle?' }[s.phase];
     $('turnline').textContent = (p && s.phase !== 'idle' ? `${p.name}: ` : '') + (spinning ? 'wheel spinning…' : label);
@@ -36,7 +36,7 @@
     $('answer').textContent = s.phrase || '';
 
     const live = s.phase !== 'idle' && s.phase !== 'round_over';
-    const inTurn = s.phase === 'turn' && !spinning;
+    const inTurn = (s.phase === 'turn' || (s.phase === 'consonant' && s.chain)) && !spinning;
     $('b-spin').disabled = !inTurn;
     $('b-vowel').disabled = !inTurn || !p || p.round < s.vowel_cost;
     $('b-solve').disabled = !inTurn;
