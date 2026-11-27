@@ -31,7 +31,9 @@
 
   // ---------- wheel
   const canvas = $('wheel'), cx = canvas.getContext('2d');
-  const CX = 190, CY = 206, R = 168, TAU = Math.PI * 2;
+  // Zoomed wheel: only the top ~40% is visible. The wheel is drawn K times bigger on a 552x440 canvas (shown at 276x220)
+  // with its centre far below the bottom edge; the pointer sits at the top.
+  const K = 2.8, R = 168, CX = 276, CY = 40 + (R + 9) * K, TAU = Math.PI * 2;
   const PALETTE = ['#e8352f', '#f5c518', '#2b78e4', '#2fb257', '#ee7d1a', '#9b4fd6', '#18b5c9', '#e65c9c'];
   let wedges = [];
   let rot = 0;                       // current wheel rotation (radians, clockwise)
@@ -62,6 +64,7 @@
     const n = wedges.length || 24, w = TAU / n;
     cx.save();
     cx.translate(CX, CY);
+    cx.scale(K, K);
     // rim
     cx.beginPath(); cx.arc(0, 0, R + 9, 0, TAU); cx.fillStyle = '#f2c230'; cx.fill();
     cx.save(); cx.rotate(rot);
@@ -99,7 +102,7 @@
 
     // pointer (flapper) at top, wiggles on each tick
     const wig = Math.max(0, 1 - (now - flap) / 130);
-    cx.save(); cx.translate(CX, 30); cx.rotate(wig * 0.5);
+    cx.save(); cx.translate(CX, 34); cx.scale(1.7, 1.7); cx.rotate(wig * 0.5);
     cx.beginPath(); cx.moveTo(-13, -26); cx.lineTo(13, -26); cx.lineTo(0, 24); cx.closePath();
     cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#b00'; cx.stroke();
     cx.restore();

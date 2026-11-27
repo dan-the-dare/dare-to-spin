@@ -62,8 +62,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #hint { font-size: 17px; color: #cfe0ff; line-height: 1.05; }
 #hint:empty { display: none; }
 
-/* ---- wheel (drawn at 380px, shown at 276px) ---- */
-#wheel { position: absolute; left: 1px; top: 400px; width: 276px; height: 276px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+/* ---- wheel: zoomed in on its top ~40% (drawn at 552x440, shown at 276x220) ---- */
+#wheel { position: absolute; left: 1px; top: 440px; width: 276px; height: 220px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
 
 /* ---- right column: players, letters, options, timer, message (x 280..710, y 384..690) ---- */
 #players { position: absolute; left: 280px; top: 384px; width: 430px; height: 134px; display: grid; grid-template-columns: 1fr;
