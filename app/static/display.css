@@ -1,7 +1,7 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
   font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
-/* The display is just the game panel, 720x640. In TikTok LIVE Studio it is layered over your camera. */
-#stage { position: absolute; left: 0; top: 0; width: 720px; height: 640px; transform-origin: 0 0; overflow: hidden; color: #fff;
+/* The display is just the game panel, 720x768. In TikTok LIVE Studio it is layered over your camera. */
+#stage { position: absolute; left: 0; top: 0; width: 720px; height: 768px; transform-origin: 0 0; overflow: hidden; color: #fff;
   background: radial-gradient(ellipse at 50% 20%, #2150c0 0%, #0f2a78 50%, #060f35 100%); }
 
 /* ---- title: chunky gold wordmark with a little wheel on each side ---- */
@@ -20,13 +20,13 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 @keyframes bw-spin { to { transform: rotate(360deg); } }
 
 /* ---- board ---- */
-#board { position: absolute; left: 15px; top: 36px; width: 690px; height: 244px; box-sizing: border-box;
+#board { position: absolute; left: 15px; top: 36px; width: 690px; height: 282px; box-sizing: border-box;
   display: flex; flex-direction: column; gap: 4px; justify-content: center; align-items: center;
   padding: 8px; background: rgba(8, 67, 31, .92); border: 3px solid #f2c230; border-radius: 10px;
   box-shadow: 0 0 20px rgba(0,0,0,.6) inset, 0 4px 14px rgba(0,0,0,.5); }
 .row { display: flex; gap: 4px; }
-.cell { width: 44px; height: 52px; border-radius: 3px; display: flex; align-items: center; justify-content: center;
-  font: 900 38px/1 "Arial Black", Impact, sans-serif; color: #111; box-sizing: border-box; }
+.cell { width: 44px; height: 62px; border-radius: 3px; display: flex; align-items: center; justify-content: center;
+  font: 900 46px/1 "Arial Black", Impact, sans-serif; color: #111; box-sizing: border-box; }
 .cell.off { background: #0b5a2a; box-shadow: inset 0 0 5px rgba(0,0,0,.5); }
 .cell.hidden, .cell.shown { background: linear-gradient(#fff, #dfe6ee); box-shadow: 0 2px 0 #8a96a6, 0 3px 5px rgba(0,0,0,.5); }
 .cell.pre { opacity: 0; }
@@ -39,19 +39,19 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 }
 
 /* ---- category ---- */
-#category { position: absolute; left: 15px; top: 284px; width: 690px; height: 42px; text-align: center;
+#category { position: absolute; left: 15px; top: 322px; width: 690px; height: 58px; text-align: center;
   background: linear-gradient(rgba(26,42,102,.95), rgba(10,20,64,.95)); border: 3px solid #f2c230; border-radius: 10px; box-sizing: border-box;
   display: flex; flex-direction: column; justify-content: center; }
-#cat { font: 900 23px/1.05 Impact, "Arial Black", sans-serif; letter-spacing: 3px; text-transform: uppercase; color: #ffe27a; }
-#hint { font-size: 13px; color: #cfe0ff; line-height: 1.05; }
+#cat { font: 900 27px/1.05 Impact, "Arial Black", sans-serif; letter-spacing: 3px; text-transform: uppercase; color: #ffe27a; }
+#hint { font-size: 17px; color: #cfe0ff; line-height: 1.05; }
 #hint:empty { display: none; }
 
-/* ---- wheel (drawn at 380px, shown at 270px) ---- */
-#wheel { position: absolute; left: 2px; top: 350px; width: 270px; height: 270px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+/* ---- wheel (drawn at 380px, shown at 276px) ---- */
+#wheel { position: absolute; left: 1px; top: 400px; width: 276px; height: 276px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
 
-/* ---- right column: players, letters, options, timer, message (x 280..710, y 328..634) ---- */
-#players { position: absolute; left: 280px; top: 330px; width: 430px; height: 116px; display: grid; grid-template-columns: 1fr;
-  grid-auto-rows: 36px; gap: 4px; align-content: start; }
+/* ---- right column: players, letters, options, timer, message (x 280..710, y 384..690) ---- */
+#players { position: absolute; left: 280px; top: 384px; width: 430px; height: 134px; display: grid; grid-template-columns: 1fr;
+  grid-auto-rows: 42px; gap: 4px; align-content: start; }
 #players.two { grid-template-columns: 1fr 1fr; }
 .pl { border-radius: 9px; box-sizing: border-box; padding: 0 9px; color: #fff; border: 3px solid rgba(255,255,255,.25);
   transition: transform .25s, box-shadow .25s; display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -63,29 +63,29 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .pl.c5, .who.c5 { background: linear-gradient(#ff9a3a, #b05a00); }
 .pl.active { transform: scale(1.04); border-color: #fff; box-shadow: 0 0 18px 4px rgba(255,255,255,.75); z-index: 2; }
 .pl .id { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.05; }
-.pl .name { font: 900 18px/1.05 Impact, "Arial Black", sans-serif; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pl .total { font-size: 11px; opacity: .9; font-weight: bold; white-space: nowrap; }
-.pl .round { text-align: right; font: 900 23px/1 "Arial Black", sans-serif; text-shadow: 0 2px 0 rgba(0,0,0,.35); white-space: nowrap; }
+.pl .name { font: 900 20px/1.05 Impact, "Arial Black", sans-serif; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .total { font-size: 12px; opacity: .9; font-weight: bold; white-space: nowrap; }
+.pl .round { text-align: right; font: 900 25px/1 "Arial Black", sans-serif; text-shadow: 0 2px 0 rgba(0,0,0,.35); white-space: nowrap; }
 
 /* available letters. Four clearly different looks:
      white tile  = consonant still in play      orange tile = vowel still in play (costs $250)
      green glow  = you can call this one now    grey tile   = in play, but can't be called right now
      dashed empty = already called */
-#letters { position: absolute; left: 280px; top: 450px; width: 430px; height: 66px; display: grid;
-  grid-template-columns: repeat(13, 1fr); grid-auto-rows: 32px; gap: 3px; }
+#letters { position: absolute; left: 280px; top: 522px; width: 430px; height: 75px; display: grid;
+  grid-template-columns: repeat(13, 1fr); grid-auto-rows: 36px; gap: 3px; }
 .lt { position: relative; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #111; box-sizing: border-box;
-  background: linear-gradient(#fff, #dfe6ee); box-shadow: 0 2px 0 #8a96a6; font: 900 20px/1 "Arial Black", Arial, sans-serif; }
+  background: linear-gradient(#fff, #dfe6ee); box-shadow: 0 2px 0 #8a96a6; font: 900 22px/1 "Arial Black", Arial, sans-serif; }
 .lt.v { background: linear-gradient(#ffc24d, #ff8a00); color: #3a1c00; box-shadow: 0 2px 0 #a85500; }
 .lt.pick { z-index: 1; box-shadow: 0 0 0 3px #2bdc72, 0 0 12px 2px rgba(43, 220, 114, .85); }
 .lt.locked { background: #7d869a; color: #3c4458; box-shadow: none; }
 .lt.used { background: transparent; border: 2px dashed rgba(255,255,255,.3); color: rgba(255,255,255,.3); box-shadow: none; text-decoration: line-through; }
 
 /* what the current player can do */
-#choices { position: absolute; left: 280px; top: 520px; width: 430px; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 6px;
+#choices { position: absolute; left: 280px; top: 601px; width: 430px; height: 62px; box-sizing: border-box; display: flex; align-items: center; gap: 6px;
   padding: 0 6px; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; }
 .who { flex: none; max-width: 110px; padding: 3px 9px; border-radius: 8px; color: #fff; border: 2px solid rgba(255,255,255,.5);
-  font: 900 17px/1.1 Impact, "Arial Black", sans-serif; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chip { flex: none; padding: 5px 10px; border-radius: 8px; font: bold 16px/1.1 Arial, sans-serif; white-space: nowrap; color: #fff; }
+  font: 900 19px/1.1 Impact, "Arial Black", sans-serif; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { flex: none; padding: 7px 10px; border-radius: 8px; font: bold 17px/1.1 Arial, sans-serif; white-space: nowrap; color: #fff; }
 .chip.ok { background: linear-gradient(#35c46a, #12713a); border: 2px solid #8ff0b0; }
 .chip.no { background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.2); color: rgba(255,255,255,.45); text-decoration: line-through; }
 .chip.info { background: linear-gradient(#2b6bff, #1648a8); border: 2px solid #9cc0ff; }
@@ -93,14 +93,15 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .chip.o-consonant { background: linear-gradient(#fff, #dfe6ee); border-color: #fff; color: #111; }
 .chip.o-vowel.ok, .chip.o-vowel.info { background: linear-gradient(#ffc24d, #ff8a00); border-color: #ffe0a0; color: #3a1c00; }
 
-#msg { position: absolute; left: 280px; top: 592px; width: 430px; height: 44px; display: flex; align-items: center; justify-content: center;
-  text-align: center; font: bold 17px/1.15 Arial, sans-serif; color: #ffe27a; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+#msg { position: absolute; left: 8px; top: 698px; width: 704px; height: 64px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: center;
+  background: rgba(6, 15, 53, .6); border-radius: 12px;
+  text-align: center; font: bold 22px/1.15 Arial, sans-serif; color: #ffe27a; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
 
 /* Spanglish: every message and chip carries two languages, so the type shrinks and lines break at the newline */
 #choices.bi { gap: 4px; padding: 0 4px; }
-#choices.bi .chip { padding: 2px 6px; font-size: 11px; line-height: 1.1; white-space: pre; text-align: center; }
-#choices.bi .who { max-width: 90px; font-size: 15px; }
-#stage.bi #msg { font-size: 12px; line-height: 1.1; white-space: pre-line; }
+#choices.bi .chip { padding: 4px 7px; font-size: 14px; line-height: 1.1; white-space: pre; text-align: center; }
+#choices.bi .who { max-width: 100px; font-size: 17px; }
+#stage.bi #msg { font-size: 18px; line-height: 1.12; white-space: pre-line; }
 #hint .tag { color: #ffe27a; letter-spacing: .5px; }
 #gate { white-space: pre-line; text-align: center; }
 #gate { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -130,7 +131,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 @keyframes rb-heart { 0% { transform: translateY(10px) scale(.5); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-70px) scale(1.2); opacity: 0; } }
 
 /* ---- turn timer ---- */
-#timer { position: absolute; left: 280px; top: 568px; width: 430px; height: 20px; border-radius: 11px; overflow: hidden; display: none;
+#timer { position: absolute; left: 280px; top: 667px; width: 430px; height: 22px; border-radius: 11px; overflow: hidden; display: none;
   background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.5); box-sizing: border-box; }
 #timer.on { display: block; }
 #timerfill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #35c46a; transition: background .3s; }

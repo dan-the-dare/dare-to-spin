@@ -4,12 +4,12 @@
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
 
-  // ---------- scale the 720x640 game panel to fill the window (any window of that shape fits it exactly)
+  // ---------- scale the 720x768 game panel to fill the window (any window of that shape fits it exactly)
   function fit() {
-    const s = Math.min(innerWidth / 720, innerHeight / 640);
+    const s = Math.min(innerWidth / 720, innerHeight / 768);
     stage.style.transform = `scale(${s})`;
     stage.style.left = (innerWidth - 720 * s) / 2 + 'px';
-    stage.style.top = (innerHeight - 640 * s) / 2 + 'px';
+    stage.style.top = (innerHeight - 768 * s) / 2 + 'px';
   }
   addEventListener('resize', fit); fit();
 
@@ -72,12 +72,12 @@
         cx.fillStyle = fg; cx.textAlign = 'right'; cx.textBaseline = 'middle';
         const lines = wedges[i].label.split('\n');
         if (lines.length > 1) {                      // Spanglish: English on top, Spanish below, both small
-          cx.font = 'bold 10px Arial';
-          lines.forEach((ln, k) => cx.fillText(ln, R - 12, (k - (lines.length - 1) / 2) * 11));
+          cx.font = 'bold 12px Arial';
+          lines.forEach((ln, k) => cx.fillText(ln, R - 12, (k - (lines.length - 1) / 2) * 13));
         } else {
           const label = lines[0];
-          cx.font = label.length > 7 ? 'bold 13px Arial' : 'bold 20px Arial Black, Arial';
-          if (label === 'LOSE A TURN' || label === 'PIERDE TURNO') { cx.font = 'bold 11px Arial'; }
+          cx.font = label.length > 7 ? 'bold 15px Arial' : 'bold 21px Arial Black, Arial';
+          if (label === 'LOSE A TURN' || label === 'PIERDE TURNO') { cx.font = 'bold 13px Arial'; }
           cx.fillText(label, R - 12, 0);
         }
         cx.restore();

@@ -6,7 +6,7 @@ in a vertical (9:16) stream made for phone viewing. The game itself never touche
 
 ```
  Admin page (you) ──► Python server ──► Game panel window ──► TikTok LIVE Studio: Window Capture
- /admin               game rules         /display (720x640)     layered over your camera ──► your stream
+ /admin               game rules         /display (720x768)     layered over your camera ──► your stream
 ```
 
 ## 1. Install (Windows)
@@ -23,10 +23,11 @@ macOS/Linux: `./run.sh`.
 1. In TikTok LIVE Studio, choose a **portrait** layout and add your **camera** as a source (it can fill the
    whole canvas; LIVE Studio's own camera source is the sharpest option).
 2. Double-click **`display.bat`**. The game panel opens in its own window. Click once inside it to enable
-   sound. Edit the size in `display.bat` if it doesn't fit your screen; keep it roughly 9:8, and bigger is sharper.
+   sound. Edit the size in `display.bat` if it doesn't fit your screen; keep it roughly 15:16, and bigger is sharper.
 3. In LIVE Studio add a source: **Add source → Window Capture**, and select the *Dare to Spin* window. Place it
    over the **top** of the canvas, full width (crop off the title bar if it shows). It is the same width as a
-   portrait canvas and about half as tall, so it covers the top half and leaves your face visible below.
+   portrait canvas and about 60% as tall, so it covers the top 60% and leaves the bottom 40% for your face (or,
+   with co-hosts, a 2x2 grid of squares for you and 3 guests).
 4. Make sure your **microphone** is on in the audio mixer so viewers hear you.
 5. Go live.
 
