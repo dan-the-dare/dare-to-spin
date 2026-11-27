@@ -90,7 +90,6 @@
     set($('language'), (e) => (e.value = s.settings.language));
     set($('turntimer'), (e) => (e.value = s.settings.turn_timer));
     $('muted').checked = s.settings.muted;
-    set($('wedges'), (e) => (e.value = s.wedge_text));
   }
 
   // ---------- websocket
@@ -197,8 +196,6 @@
   $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 20 : +$('turntimer').value });
   $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
   $('b-sfx').onclick = () => act('sfx', { name: $('sfxsel').value });
-  $('b-wedgesdef').onclick = () => act('set_wedges', { text: S.default_wedge_text }).then((r) => r && toast('Default wheel restored'));
-  $('b-wedges').onclick = () => act('set_wedges', { text: $('wedges').value }).then((r) => r && toast('Wheel saved'));
 
   // preview scaling
   function fitPreview() { const p = $('preview'); p.firstElementChild.style.transform = `scale(${p.clientWidth / 720})`; }

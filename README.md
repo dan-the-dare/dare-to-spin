@@ -58,8 +58,7 @@ twice or echo, use headphones.
    **KARAOKE** (you sing for 30 seconds), **DONATION** (you donate $5 to charity), **RECESS** (5-minute break,
    you play music) and **TRUTH** (you tell a true fact about yourself). When one comes up, a big card covers the
    board, the game waits, and the player keeps their turn. Nothing happens until you click **Done - continue
-   the game** on the admin page, and then the same player spins again. (If your wheel was saved before these
-   existed, press *Reset to default wheel* in the Wheel card, or add the words to your wheel list.)
+   the game** on the admin page, and then the same player spins again.
    **Undo** reverses the last step,
    and every score is editable if you need to fix something.
 

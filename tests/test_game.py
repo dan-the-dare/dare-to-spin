@@ -12,12 +12,19 @@ from app.store import SEED_PUZZLES, Store
 WEDGES = "500, 1000, BANKRUPT, LOSE, FREE"  # indexes 0..4
 
 
+def set_wheel(g, text):
+    """Give a game a known wheel (the host can't change the real one)."""
+    g.s["wedges"] = parse_wedges(text)
+    g.s["wedge"] = None
+    g.s["spin"] = None
+
+
 def make_game(phrase="HELLO WORLD", players=("Ann", "Bob", "Cy")):
     g = Game(rng=random.Random(1))
     clock = [1000.0]
     g.now = lambda: clock[0]
     g.clock = clock
-    g.set_wedges(WEDGES)
+    set_wheel(g, WEDGES)
     for p in players:
         g.add_player(p)
     g.new_puzzle({"id": "x", "category": "Phrase", "phrase": phrase})
@@ -696,7 +703,7 @@ FUN_WHEEL = "500, KARAOKE, DONATION, RECESS, TRUTH, 1000"  # indexes 0..5
 
 def fun_game(**kw):
     g = make_game(**kw)
-    g.set_wedges(FUN_WHEEL)
+    set_wheel(g, FUN_WHEEL)
     return g
 
 
@@ -793,11 +800,46 @@ def test_set_turn_cancels_a_waiting_fun_space():
     assert g.s["phase"] == "turn" and g.player["name"] == "Bob" and g.public_state()["fun"] is None
 
 
-def test_fun_done_over_the_api_and_default_wheel_reset(client):
+def test_fun_done_over_the_api(client):
     post(client, type="add_player", name="Ann")
     post(client, type="new_puzzle")
     assert post(client, type="fun_done").status_code == 400  # nothing waiting
-    assert post(client, type="set_wedges", text=FUN_WHEEL).status_code == 200
-    assert "KARAOKE" in client.get("/api/state").json()["wedge_text"]
-    assert post(client, type="set_wedges", text=client.get("/api/state").json()["default_wedge_text"]).status_code == 200
-    assert len(client.get("/api/state").json()["wedges"]) == 24
+
+
+def test_the_wheel_is_fixed_and_cannot_be_edited():
+    from app.game import DEFAULT_WEDGE_TEXT
+    assert [w["type"] for w in Game().s["wedges"]] == [w["type"] for w in parse_wedges(DEFAULT_WEDGE_TEXT)]
+    assert not hasattr(Game, "set_wedges")
+
+
+def test_wheel_editing_is_gone_from_the_api_and_admin_state(client):
+    assert post(client, type="set_wedges", text="500, 600, 700, 800").status_code == 400
+    state = client.get("/api/state").json()
+    assert "wedge_text" not in state and "default_wedge_text" not in state
+    assert len(state["wedges"]) == 24
+
+
+def test_saved_games_with_an_old_wheel_get_the_current_one(tmp_path):
+    import json as _json
+    old = [{"type": "cash", "label": f"${v}", "value": v} for v in (100, 200, 300, 400, 500)]
+    (tmp_path / "game.json").write_text(_json.dumps({
+        "wedges": old, "wedge": 2, "phase": "consonant", "turn": 0, "round": 1,
+        "players": [{"name": "Zed", "round": 0, "total": 0}],
+        "puzzle": {"id": "x", "category": "", "hint": "", "phrase": "HELLO", "grid": build_layout("HELLO")},
+    }))
+    c = TestClient(create_app(tmp_path))
+    st = c.get("/api/state").json()
+    assert len(st["wedges"]) == 24 and st["wedge"] is None
+    assert st["phase"] == "turn" and "spin the wheel" in st["message"]  # Zed just spins again
+    assert post(c, type="spin").status_code == 200
+
+
+def test_saved_game_on_the_current_wheel_is_left_alone(tmp_path):
+    c1 = TestClient(create_app(tmp_path))
+    for n in ("Ann", "Bob"):
+        post(c1, type="add_player", name=n)
+    post(c1, type="new_puzzle")
+    post(c1, type="spin", index=0)
+    c2 = TestClient(create_app(tmp_path))  # restart in the middle of a spin result
+    st = c2.get("/api/state").json()
+    assert st["wedge"] == 0 and st["phase"] == "consonant"

@@ -23,7 +23,7 @@ DEFAULT_DATA = Path(__file__).resolve().parent.parent / "data"
 ACTIONS = {
     "add_player", "remove_player", "rename_player", "set_score", "set_turn", "reset_scores",
     "spin", "buy_vowel", "guess", "solve_start", "solve_result", "cancel", "pass_turn",
-    "fun_done", "reveal_all", "show_hint", "sfx", "set_wedges", "set_settings", "undo",
+    "fun_done", "reveal_all", "show_hint", "sfx", "set_settings", "undo",
 }
 NO_CACHE = {"Cache-Control": "no-store"}
 

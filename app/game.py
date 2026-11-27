@@ -179,6 +179,7 @@ class Game:
             self.s["settings"] = settings
             if "msg" not in state:
                 self.s["msg"] = None  # older save: keep its rendered message text
+            self._use_builtin_wheel()
         self.rng = rng or random.Random()
         self.now = time.time
         self._undo: list[dict] = []
@@ -497,16 +498,26 @@ class Game:
         self.s["free"] = False
         self._say("turn_of", name=self.player["name"])
 
+    def _use_builtin_wheel(self):
+        """The wheel is fixed. A saved game from an older wheel gets the current one; if it was in the middle
+        of a spin result on the old wheel, that result no longer means anything, so that player just spins again."""
+        s = self.s
+        builtin = parse_wedges(DEFAULT_WEDGE_TEXT)
+        if s["wedges"] == builtin:
+            return
+        s["wedges"] = builtin
+        s["wedge"] = None
+        s["spin"] = None
+        s["fun"] = None
+        if s["phase"] in ("consonant", "fun"):
+            s["phase"] = "turn"
+            s["free"] = False
+            if s["players"]:
+                self._say("spin_prompt", name=self.player["name"])
+
     # ------------------------------------------------------------- misc
     def sfx(self, name: str):
         self._event("sfx", name=str(name))
-
-    def set_wedges(self, text):
-        wedges = parse_wedges(text)
-        self._snap()
-        self.s["wedges"] = wedges
-        self.s["wedge"] = None
-        self.s["spin"] = None
 
     def set_settings(self, volume=None, muted=None, turn_timer=None, language=None):
         st = self.s["settings"]
@@ -711,11 +722,8 @@ class Game:
             can_undo=bool(self._undo),
             timer_paused=self.timer_paused(),
             spin_left=max(0.0, self.s["spin_ends_at"] - self.now()),
-            wedge_text=", ".join(w["label"].replace("$", "") if w["type"] == "cash" else w["type"].upper()
-                                 for w in self.s["wedges"]),
             vowel_cost=VOWEL_COST,
             fun_note=FUN_HOST_NOTES.get(self.s["fun"], "") if self.s["phase"] == "fun" else "",
-            default_wedge_text=DEFAULT_WEDGE_TEXT,
             puzzles=puzzles or [],
         )
         return d
