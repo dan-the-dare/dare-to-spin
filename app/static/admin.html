@@ -29,6 +29,10 @@
         <button id="b-vowel" class="big">Buy vowel ($250)</button>
         <button id="b-solve" class="big">Solve</button>
       </div>
+      <div class="funbox" id="funrow" hidden>
+        <div id="funnote"></div>
+        <button id="b-fundone" class="big go">▶ Done - continue the game</button>
+      </div>
       <div class="btnrow" id="solverow" hidden>
         <button id="b-right" class="big go">✔ Correct</button>
         <button id="b-wrong" class="big bad">✘ Incorrect</button>
@@ -97,15 +101,15 @@
           <option value="ding">Correct letter</option><option value="buzz">Wrong letter</option>
           <option value="bankrupt">Bankrupt</option><option value="lose">Lose a turn</option>
           <option value="vowel">Buy vowel</option><option value="free">Free play</option>
-          <option value="timeup">Time's up</option><option value="puzzle">New puzzle</option><option value="solve">Solved!</option>
+          <option value="timeup">Time's up</option><option value="fun">Fun space</option><option value="puzzle">New puzzle</option><option value="solve">Solved!</option>
         </select><button id="b-sfx">Play on display</button></div>
     </div>
 
     <div class="card">
       <h2>Wheel</h2>
       <textarea id="wedges" rows="3"></textarea>
-      <small class="muted">Comma-separated: dollar amounts, BANKRUPT, LOSE, FREE (4–36 wedges)</small>
-      <div class="btnrow small"><button id="b-wedges">Save wheel</button></div>
+      <small class="muted">Comma-separated: dollar amounts, BANKRUPT, LOSE, FREE, and the fun spaces KARAOKE, DONATION, RECESS, TRUTH (4–36 wedges)</small>
+      <div class="btnrow small"><button id="b-wedges">Save wheel</button><button id="b-wedgesdef">Reset to default wheel</button></div>
     </div>
 
     <div class="card">

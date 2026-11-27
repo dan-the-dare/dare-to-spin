@@ -29,7 +29,8 @@
     const cashWedge = wedge && s.phase === 'consonant';
     const label = { idle: 'Add players, then start a puzzle', turn: 'SPIN, buy a vowel, or solve',
       consonant: s.free ? 'FREE PLAY: call any letter' : `${wedge ? wedge.label : ''} - call a consonant`,
-      vowel: 'Call a vowel', solving: 'Judge the solution', round_over: 'Round over - next puzzle?' }[s.phase];
+      vowel: 'Call a vowel', solving: 'Judge the solution', fun: 'FUN SPACE - do it, then continue',
+      round_over: 'Round over - next puzzle?' }[s.phase];
     $('turnline').textContent = (p && s.phase !== 'idle' ? `${p.name}: ` : '') + (spinning ? 'wheel spinning…' : label);
     $('hintline').textContent = s.puzzle_id ? `${s.category}${s.full_hint ? ' - hint: ' + s.full_hint : ''}` : '';
     $('answer').textContent = s.phrase || '';
@@ -40,6 +41,9 @@
     $('b-vowel').disabled = !inTurn || !p || p.round < s.vowel_cost;
     $('b-solve').disabled = !inTurn;
     $('solverow').hidden = s.phase !== 'solving';
+    $('funrow').hidden = s.phase !== 'fun';
+    $('funnote').textContent = s.phase === 'fun' ? `${p.name} landed on ${s.fun.kind.toUpperCase()}: ${s.fun_note}` : '';
+    $('b-fundone').disabled = spinning;
     $('b-cancel').disabled = !(s.phase === 'vowel' || s.phase === 'solving');
     $('b-pass').disabled = !live;
     $('b-undo').disabled = !s.can_undo;
@@ -114,6 +118,7 @@
   $('b-solve').onclick = () => act('solve_start');
   $('b-right').onclick = () => act('solve_result', { correct: true });
   $('b-wrong').onclick = () => act('solve_result', { correct: false });
+  $('b-fundone').onclick = () => act('fun_done');
   $('b-cancel').onclick = () => act('cancel');
   $('b-pass').onclick = () => act('pass_turn');
   $('b-undo').onclick = () => act('undo');
@@ -192,6 +197,7 @@
   $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 20 : +$('turntimer').value });
   $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
   $('b-sfx').onclick = () => act('sfx', { name: $('sfxsel').value });
+  $('b-wedgesdef').onclick = () => act('set_wedges', { text: S.default_wedge_text }).then((r) => r && toast('Default wheel restored'));
   $('b-wedges').onclick = () => act('set_wedges', { text: $('wedges').value }).then((r) => r && toast('Wheel saved'));
 
   // preview scaling

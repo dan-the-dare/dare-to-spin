@@ -49,6 +49,10 @@
     if (w.type === 'bankrupt') return ['#111', '#fff'];
     if (w.type === 'lose') return ['#f4f4f4', '#111'];
     if (w.type === 'free') return ['#8a3ffc', '#fff'];
+    if (w.type === 'karaoke') return ['#c2185b', '#fff'];
+    if (w.type === 'donation') return ['#0d6e3f', '#ffe27a'];
+    if (w.type === 'recess') return ['#4fc3f7', '#06283d'];
+    if (w.type === 'truth') return ['#3f2b96', '#fff'];
     const c = PALETTE[i % PALETTE.length];
     return [c, c === '#f5c518' ? '#111' : '#fff'];
   }
@@ -76,7 +80,7 @@
           lines.forEach((ln, k) => cx.fillText(ln, R - 12, (k - (lines.length - 1) / 2) * 13));
         } else {
           const label = lines[0];
-          cx.font = label.length > 7 ? 'bold 15px Arial' : 'bold 21px Arial Black, Arial';
+          cx.font = label.length > 5 ? 'bold 15px Arial' : 'bold 21px Arial Black, Arial';
           if (label === 'LOSE A TURN' || label === 'PIERDE TURNO') { cx.font = 'bold 13px Arial'; }
           cx.fillText(label, R - 12, 0);
         }
@@ -203,6 +207,18 @@
       `<div class="round">${money(p.round)}</div></div>`).join('');
   }
 
+  // ---------- fun space card (karaoke / donation / recess / truth): stays up until the host continues
+  const funEl = $('fun');
+  function renderFun(st) {
+    const f = st.fun;
+    funEl.classList.toggle('on', !!f);
+    if (!f) return;
+    funEl.querySelector('.fw').textContent = f.who.replace(/\n/g, ' / ');
+    funEl.querySelector('.fi').textContent = f.icon;
+    funEl.querySelector('.ft').textContent = f.title;
+    funEl.querySelector('.fs').textContent = f.sub;
+  }
+
   // ---------- available letters (always visible)
   const VOWELS = 'AEIOU';
   const lettersEl = $('letters');
@@ -265,7 +281,7 @@
 
   // ---------- events -> sounds
   const SOUND = { bankrupt: 'bankrupt', lose_turn: 'lose', free_play: 'free', vowel: 'vowel', solve: 'solve',
-                  new_puzzle: 'puzzle', miss: 'buzz', timeout: 'timeup' };
+                  new_puzzle: 'puzzle', miss: 'buzz', timeout: 'timeup', fun: 'fun' };
   let seenSeq = null, seenSpin = null, animating = false, latest = null;
 
   function render(st, initial) {
@@ -280,6 +296,7 @@
       if (e.type === 'sfx') SFX.play(e.name);
       else if (SOUND[e.type]) SFX.play(SOUND[e.type]);
     });
+    renderFun(st);
     renderPlayers(st);
     renderLetters(st);
     renderChoices(st, false);

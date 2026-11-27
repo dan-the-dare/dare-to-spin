@@ -54,11 +54,17 @@ twice or echo, use headphones.
      (or just press the key). Consonants pay the wedge value × count.
    - **Buy vowel** ($250) → click the vowel.
    - **Solve** → then **Correct** / **Incorrect** (you judge the spelling).
-5. Bankrupt, Lose a Turn and Free Play wedges are handled automatically. **Undo** reverses the last step,
+5. Bankrupt, Lose a Turn and Free Play wedges are handled automatically. The wheel also has four **fun spaces**:
+   **KARAOKE** (you sing for 30 seconds), **DONATION** (you donate $5 to charity), **RECESS** (5-minute break,
+   you play music) and **TRUTH** (you tell a true fact about yourself). When one comes up, a big card covers the
+   board, the game waits, and the player keeps their turn. Nothing happens until you click **Done - continue
+   the game** on the admin page, and then the same player spins again. (If your wheel was saved before these
+   existed, press *Reset to default wheel* in the Wheel card, or add the words to your wheel list.)
+   **Undo** reverses the last step,
    and every score is editable if you need to fix something.
 
-**On-screen help for players:** the display always shows the A-Z letters (vowels in gold, called letters struck
-out, letters that can't be called right now faded) and a panel with the current player's options: SPIN, BUY A
+**On-screen help for players:** the display always shows the A-Z letters (vowels in orange, called letters as
+empty dashed slots, letters you can call right now glowing green, others greyed out) and a panel with the current player's options: SPIN, BUY A
 VOWEL ($250) and SOLVE, with unavailable ones crossed out (for example a vowel when they can't afford one). During
 a spin it says what to call next, such as "CALL A CONSONANT - $900 EACH".
 

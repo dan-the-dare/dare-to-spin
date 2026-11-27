@@ -17,12 +17,21 @@ DEFAULT_TURN_SECONDS = 20
 TIMEOUT_GRACE_SECONDS = 2  # breathing room after a timed-out turn before the next player's clock starts
 MAX_TURN_SECONDS = 300
 WAIT_PHASES = ("turn", "consonant", "vowel")  # phases where the host is waiting on the current player
+# "fun" wedges: the host does something (sing, donate, take a break, share a fact), then continues by hand
+FUN_KINDS = ("karaoke", "donation", "recess", "truth")
+FUN_ICONS = {"karaoke": "\U0001F3A4", "donation": "\U0001F49D", "recess": "\U0001F3B6", "truth": "\U0001F4A1"}
+FUN_HOST_NOTES = {  # shown to the host on the admin page
+    "karaoke": "Sing a song for 30 seconds.",
+    "donation": "Make the $5 donation to charity.",
+    "recess": "5-minute break - play some music.",
+    "truth": "Tell a true fact about yourself.",
+}
 ROW_WIDTHS = [12, 14, 14, 12]
 _LAYOUTS = [[1], [1, 2], [1, 2, 3], [0, 1, 2], [0, 1, 2, 3]]
 
 DEFAULT_WEDGE_TEXT = (
-    "900, BANKRUPT, 600, 700, 500, 650, LOSE, 800, 500, 900, BANKRUPT, 550, "
-    "600, 700, FREE, 500, 650, LOSE, 800, 600, 2500, 500, 700, 600"
+    "900, BANKRUPT, 600, KARAOKE, 500, 650, LOSE, 800, DONATION, 900, BANKRUPT, 550, "
+    "RECESS, 700, FREE, 500, 650, LOSE, 800, TRUTH, 2500, 500, 700, 600"
 )
 
 
@@ -49,7 +58,7 @@ def normalize_phrase(text: str) -> str:
 
 
 def parse_wedges(spec) -> list[dict]:
-    """'500, BANKRUPT, LOSE, FREE, 900' (or a list) -> wedge dicts."""
+    """'500, BANKRUPT, LOSE, FREE, KARAOKE, 900' (or a list) -> wedge dicts."""
     if isinstance(spec, str):
         items = spec.replace("\n", ",").split(",")
     else:
@@ -65,6 +74,14 @@ def parse_wedges(spec) -> list[dict]:
             out.append({"type": "lose", "label": "LOSE A TURN", "value": 0})
         elif t.startswith("FREE"):
             out.append({"type": "free", "label": "FREE PLAY", "value": FREE_PLAY_VALUE})
+        elif t.startswith("KARAOKE"):
+            out.append({"type": "karaoke", "label": "KARAOKE", "value": 0})
+        elif t.startswith(("DONAT", "DONAC")):
+            out.append({"type": "donation", "label": "DONATION", "value": 0})
+        elif t.startswith(("RECESS", "RECREO")):
+            out.append({"type": "recess", "label": "RECESS", "value": 0})
+        elif t.startswith(("TRUTH", "VERDAD")):
+            out.append({"type": "truth", "label": "TRUTH", "value": 0})
         elif t.isdigit() and int(t) > 0:
             out.append({"type": "cash", "label": f"${int(t)}", "value": int(t)})
         else:
@@ -141,6 +158,7 @@ def fresh_state() -> dict:
         "spin_ends_at": 0.0,
         "events": [],
         "seq": 0,
+        "fun": None,  # which fun space the wheel landed on (only meaningful while phase == "fun")
         "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
         "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
         "timer_hold_until": 0.0,  # after a timeout, the next player's clock starts no earlier than this
@@ -257,7 +275,7 @@ class Game:
         self._check_idx(index)
         self._snap()
         self.s["turn"] = index
-        if self.s["phase"] in ("consonant", "vowel", "solving"):
+        if self.s["phase"] in ("consonant", "vowel", "solving", "fun"):
             self.s["phase"] = "turn"
         self._say("turn_of", name=self.player["name"])
 
@@ -346,6 +364,11 @@ class Game:
             s["free"] = True
             self._say("free", name=name)
             self._event("free_play")
+        elif w["type"] in FUN_KINDS:
+            s["phase"] = "fun"  # waits for the host: nothing else can happen until they continue
+            s["fun"] = w["type"]
+            self._say("fun_" + w["type"], name=name)
+            self._event("fun", kind=w["type"])
         elif w["type"] == "bankrupt":
             self.player["round"] = 0
             self._next_player()
@@ -357,6 +380,17 @@ class Game:
             s["phase"] = "turn"
             self._say("lose_turn", next=self.player["name"])
             self._event("lose_turn")
+
+    def fun_done(self):
+        """The host finished the fun space; the same player spins again."""
+        if self.s["phase"] != "fun":
+            raise GameError("No fun space is waiting")
+        self._require_not_spinning()
+        self._snap()
+        self.s["phase"] = "turn"
+        self.s["fun"] = None
+        self._say("spin_prompt", name=self.player["name"])
+        self._event("fun_done")
 
     def buy_vowel(self):
         self._require_puzzle_live()
@@ -540,6 +574,8 @@ class Game:
                 options = [info("consonant", i18n.t("c_consonant", lang, label=wedge["label"]))]
         elif phase == "vowel":
             options = [info("vowel", i18n.t("c_callvowel", lang, cost=VOWEL_COST))]
+        elif phase == "fun":
+            options = [info("fun", i18n.t("c_fun", lang))]
         else:  # solving
             options = [info("solve", i18n.t("c_solving", lang))]
         return {"who": p["name"], "turn": s["turn"], "options": options}
@@ -645,6 +681,21 @@ class Game:
             "timer": self._timer_view(),
             "free": s["free"],
             "choices": self.choices(),
+            "fun": self._fun_view(),
+        }
+
+    def _fun_view(self):
+        """The big on-screen card shown while a fun space is waiting for the host."""
+        s = self.s
+        if s["phase"] != "fun" or s["fun"] not in FUN_KINDS:
+            return None
+        kind, lang = s["fun"], self.lang
+        return {
+            "kind": kind,
+            "icon": FUN_ICONS[kind],
+            "who": i18n.t("card_landed", lang, name=self.player["name"].upper()),
+            "title": i18n.t("card_" + kind, lang),
+            "sub": i18n.t("card_" + kind + "_sub", lang),
         }
 
     def admin_state(self, puzzles: list[dict] | None = None) -> dict:
@@ -663,6 +714,8 @@ class Game:
             wedge_text=", ".join(w["label"].replace("$", "") if w["type"] == "cash" else w["type"].upper()
                                  for w in self.s["wedges"]),
             vowel_cost=VOWEL_COST,
+            fun_note=FUN_HOST_NOTES.get(self.s["fun"], "") if self.s["phase"] == "fun" else "",
+            default_wedge_text=DEFAULT_WEDGE_TEXT,
             puzzles=puzzles or [],
         )
         return d

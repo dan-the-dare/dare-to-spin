@@ -75,6 +75,15 @@ const SFX = (() => {
       tone(659, n, 0.28, 'sine', 0.22);
       tone(494, n + 0.2, 0.55, 'sine', 0.2);
     },
+    // playful rising run for a fun space (karaoke / donation / recess / truth)
+    fun() {
+      const n = t();
+      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => {
+        tone(f, n + i * 0.08, 0.32, 'triangle', 0.22);
+        tone(f * 2, n + i * 0.08, 0.2, 'sine', 0.06);
+      });
+      tone(1568, n + 0.5, 0.7, 'sine', 0.2);
+    },
     newPuzzle() {
       const n = t();
       [523, 587, 659, 784, 880, 988, 1175, 1319].forEach((f, i) => tone(f, n + i * 0.075, 0.25, 'square', 0.1));
@@ -93,7 +102,7 @@ const SFX = (() => {
     },
     play(name) {
       const f = { ding: 'ding', buzz: 'buzz', bankrupt: 'bankrupt', lose: 'loseTurn', vowel: 'vowel',
-                  free: 'freePlay', puzzle: 'newPuzzle', solve: 'solve', tick: 'tick', timeup: 'timeUp' }[name];
+                  free: 'freePlay', puzzle: 'newPuzzle', solve: 'solve', tick: 'tick', timeup: 'timeUp', fun: 'fun' }[name];
       if (f) S[f]();
     },
   };

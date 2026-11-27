@@ -52,6 +52,7 @@ def snapshot(game) -> dict:
         "used": "".join(s["used"]),
         "wedge": wedge,
         "free": s["free"],
+        "fun": s["fun"] if s["phase"] == "fun" else None,
         "message": s["message"],
     }
     if s.get("spin"):

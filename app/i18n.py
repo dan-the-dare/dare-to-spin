@@ -36,6 +36,21 @@ TEXT = {
                 "¡Se acabó el tiempo! {name} pierde el turno. Turno de {next}"),
     "timer_paused": (" (timer paused until the host acts)", " (temporizador en pausa hasta que el anfitrión actúe)"),
     "undo": ("Undid the last action", "Se deshizo la última acción"),
+    # fun spaces: the host does something, then continues the game by hand
+    "fun_karaoke": ("{name} landed on KARAOKE! Time to sing!", "¡{name} cayó en KARAOKE! ¡A cantar!"),
+    "fun_donation": ("{name} landed on DONATION! A $5 gift to charity", "¡{name} cayó en DONACIÓN! $5 para una causa benéfica"),
+    "fun_recess": ("{name} landed on RECESS! Break time", "¡{name} cayó en RECREO! ¡Hora de descansar!"),
+    "fun_truth": ("{name} landed on TRUTH! Here comes a true fact", "¡{name} cayó en VERDAD! Aquí va un dato real"),
+    "card_landed": ("{name} LANDED ON", "{name} CAYÓ EN"),
+    "card_karaoke": ("KARAOKE!", "¡KARAOKE!"),
+    "card_karaoke_sub": ("The host sings for 30 seconds", "El anfitrión canta durante 30 segundos"),
+    "card_donation": ("DONATION!", "¡DONACIÓN!"),
+    "card_donation_sub": ("The host donates $5 to charity", "El anfitrión dona $5 a una causa benéfica"),
+    "card_recess": ("RECESS!", "¡RECREO!"),
+    "card_recess_sub": ("5-minute break - music time", "Descanso de 5 minutos - ¡a poner música!"),
+    "card_truth": ("TRUTH!", "¡VERDAD!"),
+    "card_truth_sub": ("A true fact about the host", "Un dato real sobre el anfitrión"),
+    "c_fun": ("WAITING FOR THE HOST", "ESPERANDO AL ANFITRIÓN"),
     # the "your options" panel
     "c_wait": ("WAITING FOR A PUZZLE", "ESPERANDO UN ACERTIJO"),
     "c_over": ("ROUND OVER", "FIN DE LA RONDA"),
@@ -50,6 +65,10 @@ TEXT = {
     "w_bankrupt": ("BANKRUPT", "BANCARROTA"),
     "w_lose": ("LOSE A TURN", "PIERDE TURNO"),
     "w_free": ("FREE PLAY", "JUEGO LIBRE"),
+    "w_karaoke": ("KARAOKE", "KARAOKE"),
+    "w_donation": ("DONATION", "DONACIÓN"),
+    "w_recess": ("RECESS", "RECREO"),
+    "w_truth": ("TRUTH", "VERDAD"),
     # hint line: which language the puzzle is in (shown in Spanglish mode)
     "tag_en": ("ENGLISH PUZZLE", "ACERTIJO EN INGLÉS"),
     "tag_es": ("SPANISH PUZZLE", "ACERTIJO EN ESPAÑOL"),
@@ -100,7 +119,8 @@ def render(parts, lang: str) -> str:
 
 
 def wedge_label(wedge: dict, lang: str) -> str:
-    key = {"bankrupt": "w_bankrupt", "lose": "w_lose", "free": "w_free"}.get(wedge["type"])
+    key = {"bankrupt": "w_bankrupt", "lose": "w_lose", "free": "w_free", "karaoke": "w_karaoke",
+           "donation": "w_donation", "recess": "w_recess", "truth": "w_truth"}.get(wedge["type"])
     return t(key, lang) if key else wedge["label"]
 
 

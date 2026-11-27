@@ -688,3 +688,116 @@ def test_tech_tiktok_pack_imports_cleanly(tmp_path):
     assert errors == [] and added == 50
     phrases = [p["phrase"] for p in s.puzzles[before:]]
     assert len(set(phrases)) == 50
+
+
+# ---------------------------------------------------------------- fun spaces
+FUN_WHEEL = "500, KARAOKE, DONATION, RECESS, TRUTH, 1000"  # indexes 0..5
+
+
+def fun_game(**kw):
+    g = make_game(**kw)
+    g.set_wedges(FUN_WHEEL)
+    return g
+
+
+def test_parse_fun_wedges_and_aliases():
+    w = parse_wedges("500, KARAOKE, donation, Recess, truth, 600")
+    assert [x["type"] for x in w] == ["cash", "karaoke", "donation", "recess", "truth", "cash"]
+    assert [x["type"] for x in parse_wedges("500, donación, recreo, verdad, karaoke, 700")][1:4] == ["donation", "recess", "truth"]
+
+
+def test_default_wheel_has_the_four_fun_spaces_spread_out():
+    from app.game import DEFAULT_WEDGE_TEXT
+    w = parse_wedges(DEFAULT_WEDGE_TEXT)
+    assert len(w) == 24
+    fun = [i for i, x in enumerate(w) if x["type"] in ("karaoke", "donation", "recess", "truth")]
+    assert sorted(w[i]["type"] for i in fun) == ["donation", "karaoke", "recess", "truth"]
+    assert all(b - a >= 4 for a, b in zip(fun, fun[1:]))
+
+
+def test_landing_on_a_fun_space_waits_for_the_host():
+    g = fun_game()
+    spin(g, 1)  # KARAOKE
+    assert g.s["phase"] == "fun" and g.player["name"] == "Ann"
+    pub = g.public_state()
+    assert pub["fun"]["kind"] == "karaoke" and "ANN" in pub["fun"]["who"] and "30 seconds" in pub["fun"]["sub"]
+    assert g.s["events"][-1] == {**g.s["events"][-1], "type": "fun", "kind": "karaoke"}
+    assert "KARAOKE" in g.s["message"]
+    # nothing else can happen while it waits
+    for call in (lambda: g.spin(0), lambda: g.buy_vowel(), lambda: g.solve_start(), lambda: g.guess("L")):
+        with pytest.raises(GameError):
+            call()
+    g.clock[0] += 9999
+    assert timer(g) is None and not g.timed_out()  # no turn timer: the host is on the clock, not the player
+
+
+def test_each_fun_space_has_its_own_card():
+    g = fun_game()
+    seen = {}
+    for idx in (1, 2, 3, 4):
+        g.s["phase"] = "turn"
+        spin(g, idx)
+        seen[g.public_state()["fun"]["kind"]] = g.public_state()["fun"]["title"]
+    assert seen == {"karaoke": "KARAOKE!", "donation": "DONATION!", "recess": "RECESS!", "truth": "TRUTH!"}
+    assert g.admin_state()["fun_note"] == "Tell a true fact about yourself."
+
+
+def test_host_must_continue_and_the_same_player_spins_again():
+    g = fun_game()
+    spin(g, 2)  # DONATION
+    g.fun_done()
+    assert g.s["phase"] == "turn" and g.player["name"] == "Ann"  # keeps the turn
+    assert g.public_state()["fun"] is None
+    assert g.s["events"][-1]["type"] == "fun_done" and "spin the wheel" in g.s["message"]
+    assert timer(g)["left"] == float(DT)  # a fresh clock for the spin
+    with pytest.raises(GameError, match="No fun space"):
+        g.fun_done()
+
+
+def test_cannot_continue_while_the_wheel_is_still_spinning():
+    g = fun_game()
+    g.spin(1)
+    with pytest.raises(GameError, match="spinning"):
+        g.fun_done()
+    g.clock[0] += 20
+    g.fun_done()
+
+
+def test_undo_around_fun_spaces():
+    g = fun_game()
+    spin(g, 1)
+    g.fun_done()
+    g.undo()
+    assert g.s["phase"] == "fun" and g.public_state()["fun"]["kind"] == "karaoke"
+    g.undo()
+    assert g.s["phase"] == "turn" and g.public_state()["fun"] is None
+
+
+def test_fun_space_options_panel_and_other_languages():
+    g = fun_game()
+    spin(g, 3)  # RECESS
+    c = g.public_state()["choices"]
+    assert c["who"] == "Ann" and c["options"][0]["state"] == "info" and "WAITING FOR THE HOST" in c["options"][0]["label"]
+    g.set_settings(language="es")
+    pub = g.public_state()
+    assert pub["fun"]["title"] == "¡RECREO!" and "CAYÓ EN" in pub["fun"]["who"]
+    assert [w["label"] for w in pub["wedges"]][1:5] == ["KARAOKE", "DONACIÓN", "RECREO", "VERDAD"]
+    g.set_settings(language="spanglish")
+    assert "\n" in g.public_state()["fun"]["title"]  # both languages, one per line
+
+
+def test_set_turn_cancels_a_waiting_fun_space():
+    g = fun_game()
+    spin(g, 4)
+    g.set_turn(1)
+    assert g.s["phase"] == "turn" and g.player["name"] == "Bob" and g.public_state()["fun"] is None
+
+
+def test_fun_done_over_the_api_and_default_wheel_reset(client):
+    post(client, type="add_player", name="Ann")
+    post(client, type="new_puzzle")
+    assert post(client, type="fun_done").status_code == 400  # nothing waiting
+    assert post(client, type="set_wedges", text=FUN_WHEEL).status_code == 200
+    assert "KARAOKE" in client.get("/api/state").json()["wedge_text"]
+    assert post(client, type="set_wedges", text=client.get("/api/state").json()["default_wedge_text"]).status_code == 200
+    assert len(client.get("/api/state").json()["wedges"]) == 24
