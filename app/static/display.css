@@ -4,11 +4,23 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #stage { position: absolute; left: 0; top: 0; width: 720px; height: 640px; transform-origin: 0 0; overflow: hidden; color: #fff;
   background: radial-gradient(ellipse at 50% 20%, #2150c0 0%, #0f2a78 50%, #060f35 100%); }
 
-#brand { position: absolute; left: 0; top: 4px; width: 720px; height: 28px; text-align: center;
-  font: 900 22px/28px Impact, "Arial Black", sans-serif; letter-spacing: 8px; color: #ffe27a; text-shadow: 0 2px 0 #7a5200, 0 0 10px rgba(0,0,0,.8); }
+/* ---- title: chunky gold wordmark with a little wheel on each side ---- */
+#brand { position: absolute; left: 0; top: 0; width: 720px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+#brand::after { content: ""; position: absolute; left: 90px; right: 90px; bottom: 1px; height: 2px;
+  background: linear-gradient(90deg, transparent, #f2c230 25%, #fff3b0 50%, #f2c230 75%, transparent); }
+#brand b { font: 900 31px/36px Impact, "Arial Black", sans-serif; letter-spacing: 3px; transform: skewX(-9deg);
+  filter: drop-shadow(1px 0 0 #3a2000) drop-shadow(-1px 0 0 #3a2000) drop-shadow(0 1px 0 #3a2000) drop-shadow(0 -1px 0 #3a2000)
+          drop-shadow(0 3px 0 #8a5200) drop-shadow(0 0 7px rgba(255, 190, 0, .55)); }
+#brand .w1, #brand .w3 { background: linear-gradient(#fffbe0 0%, #ffe066 38%, #ffb800 72%, #f08a00 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#brand .w2 { font-size: 20px; letter-spacing: 2px; color: #fff; }
+#brand .bw { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #f2c230; box-sizing: border-box; position: relative;
+  background: conic-gradient(#e8352f 0 12.5%, #f5c518 0 25%, #2b78e4 0 37.5%, #2fb257 0 50%, #ee7d1a 0 62.5%, #9b4fd6 0 75%, #18b5c9 0 87.5%, #e65c9c 0);
+  box-shadow: 0 2px 4px rgba(0,0,0,.6); animation: bw-spin 12s linear infinite; }
+#brand .bw::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff3b0; }
+@keyframes bw-spin { to { transform: rotate(360deg); } }
 
 /* ---- board ---- */
-#board { position: absolute; left: 15px; top: 34px; width: 690px; height: 244px; box-sizing: border-box;
+#board { position: absolute; left: 15px; top: 36px; width: 690px; height: 244px; box-sizing: border-box;
   display: flex; flex-direction: column; gap: 4px; justify-content: center; align-items: center;
   padding: 8px; background: rgba(8, 67, 31, .92); border: 3px solid #f2c230; border-radius: 10px;
   box-shadow: 0 0 20px rgba(0,0,0,.6) inset, 0 4px 14px rgba(0,0,0,.5); }
@@ -27,7 +39,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 }
 
 /* ---- category ---- */
-#category { position: absolute; left: 15px; top: 282px; width: 690px; height: 42px; text-align: center;
+#category { position: absolute; left: 15px; top: 284px; width: 690px; height: 42px; text-align: center;
   background: linear-gradient(rgba(26,42,102,.95), rgba(10,20,64,.95)); border: 3px solid #f2c230; border-radius: 10px; box-sizing: border-box;
   display: flex; flex-direction: column; justify-content: center; }
 #cat { font: 900 23px/1.05 Impact, "Arial Black", sans-serif; letter-spacing: 3px; text-transform: uppercase; color: #ffe27a; }
@@ -35,10 +47,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #hint:empty { display: none; }
 
 /* ---- wheel (drawn at 380px, shown at 270px) ---- */
-#wheel { position: absolute; left: 2px; top: 348px; width: 270px; height: 270px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+#wheel { position: absolute; left: 2px; top: 350px; width: 270px; height: 270px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
 
 /* ---- right column: players, letters, options, timer, message (x 280..710, y 328..634) ---- */
-#players { position: absolute; left: 280px; top: 328px; width: 430px; height: 116px; display: grid; grid-template-columns: 1fr;
+#players { position: absolute; left: 280px; top: 330px; width: 430px; height: 116px; display: grid; grid-template-columns: 1fr;
   grid-auto-rows: 36px; gap: 4px; align-content: start; }
 #players.two { grid-template-columns: 1fr 1fr; }
 .pl { border-radius: 9px; box-sizing: border-box; padding: 0 9px; color: #fff; border: 3px solid rgba(255,255,255,.25);
@@ -56,7 +68,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .pl .round { text-align: right; font: 900 23px/1 "Arial Black", sans-serif; text-shadow: 0 2px 0 rgba(0,0,0,.35); white-space: nowrap; }
 
 /* available letters: lit = still in play, struck out = already called, faded = can't be called right now */
-#letters { position: absolute; left: 280px; top: 448px; width: 430px; height: 66px; display: grid;
+#letters { position: absolute; left: 280px; top: 450px; width: 430px; height: 66px; display: grid;
   grid-template-columns: repeat(13, 1fr); grid-auto-rows: 32px; gap: 2px; }
 .lt { border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #111;
   background: linear-gradient(#fff, #dfe6ee); box-shadow: 0 2px 0 #8a96a6; font: 900 20px/1 "Arial Black", Arial, sans-serif; }
@@ -65,7 +77,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .lt.used { background: rgba(0,0,0,.5); color: rgba(255,255,255,.25); box-shadow: none; text-decoration: line-through; }
 
 /* what the current player can do */
-#choices { position: absolute; left: 280px; top: 518px; width: 430px; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 6px;
+#choices { position: absolute; left: 280px; top: 520px; width: 430px; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 6px;
   padding: 0 6px; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; }
 .who { flex: none; max-width: 110px; padding: 3px 9px; border-radius: 8px; color: #fff; border: 2px solid rgba(255,255,255,.5);
   font: 900 17px/1.1 Impact, "Arial Black", sans-serif; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -74,7 +86,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .chip.no { background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.2); color: rgba(255,255,255,.45); text-decoration: line-through; }
 .chip.info { background: linear-gradient(#2b6bff, #1648a8); border: 2px solid #9cc0ff; }
 
-#msg { position: absolute; left: 280px; top: 590px; width: 430px; height: 44px; display: flex; align-items: center; justify-content: center;
+#msg { position: absolute; left: 280px; top: 592px; width: 430px; height: 44px; display: flex; align-items: center; justify-content: center;
   text-align: center; font: bold 17px/1.15 Arial, sans-serif; color: #ffe27a; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
 
 /* Spanglish: every message and chip carries two languages, so the type shrinks and lines break at the newline */
@@ -111,7 +123,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 @keyframes rb-heart { 0% { transform: translateY(10px) scale(.5); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-70px) scale(1.2); opacity: 0; } }
 
 /* ---- turn timer ---- */
-#timer { position: absolute; left: 280px; top: 566px; width: 430px; height: 20px; border-radius: 11px; overflow: hidden; display: none;
+#timer { position: absolute; left: 280px; top: 568px; width: 430px; height: 20px; border-radius: 11px; overflow: hidden; display: none;
   background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.5); box-sizing: border-box; }
 #timer.on { display: block; }
 #timerfill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #35c46a; transition: background .3s; }
