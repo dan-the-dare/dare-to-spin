@@ -43,14 +43,15 @@
     $('b-cancel').disabled = !(s.phase === 'vowel' || s.phase === 'solving');
     $('b-pass').disabled = !live;
     $('b-undo').disabled = !s.can_undo;
-    $('b-showhint').disabled = !s.puzzle_id || !s.full_hint;
+    // in Spanglish the hint line also says which language the puzzle is in, so it is worth showing even with no hint text
+    $('b-showhint').disabled = !s.puzzle_id || (!s.full_hint && s.settings.language !== 'spanglish');
     $('b-showhint').textContent = s.hint_visible ? 'Hide hint on screen' : 'Show hint on screen';
     $('b-reveal').disabled = !live;
 
     // keypad
     const phrase = s.phrase || '';
     const canGuess = (s.phase === 'consonant' || s.phase === 'vowel') && !spinning;
-    $('keypad').innerHTML = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((l) => {
+    $('keypad').innerHTML = [...s.letters].filter((l) => l !== 'Ñ' || s.settings.language !== 'en').map((l) => {
       const used = s.used.includes(l), isV = VOWELS.includes(l);
       const ok = canGuess && !used && (s.phase === 'vowel' ? isV : (s.free || !isV));
       return `<button data-l="${l}" class="${isV ? 'vowel ' : ''}${used ? 'used ' : ''}${used && phrase.includes(l) ? 'hit' : ''}" ${ok ? '' : 'disabled'}>${l}</button>`;
@@ -75,12 +76,14 @@
         <input type="checkbox" class="used" title="Already used" ${z.used ? 'checked' : ''}>
         <input class="cat" value="${esc(z.category)}"><input class="phr" value="${esc(z.phrase)}">
         <input class="hnt" value="${esc(z.hint)}" placeholder="hint">
+        <select class="lng" title="Language of this puzzle"><option value="en"${z.lang === 'es' ? '' : ' selected'}>EN</option><option value="es"${z.lang === 'es' ? ' selected' : ''}>ES</option></select>
         <span><button class="play">Play</button><button class="rm">✕</button></span></div>`).join('');
     }
 
     // settings (don't clobber what's being edited)
     const set = (el, fn) => { if (document.activeElement !== el) fn(el); };
     set($('volume'), (e) => (e.value = s.settings.volume));
+    set($('language'), (e) => (e.value = s.settings.language));
     set($('turntimer'), (e) => (e.value = s.settings.turn_timer));
     $('muted').checked = s.settings.muted;
     $('camon').checked = s.settings.camera.enabled;
@@ -128,7 +131,7 @@
   $('keypad').onclick = (e) => { const b = e.target.closest('button'); if (b) act('guess', { letter: b.dataset.l }); };
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (/^[a-z]$/i.test(e.key)) act('guess', { letter: e.key });
+    if (/^[a-zñ]$/i.test(e.key)) act('guess', { letter: e.key });
   });
 
   $('b-addplayer').onclick = async () => { if (await act('add_player', { name: $('newname').value })) $('newname').value = ''; };
@@ -149,7 +152,7 @@
 
   // puzzles
   $('b-bulk').onclick = async () => {
-    const r = await call('/api/puzzles/bulk', 'POST', { text: $('bulk').value });
+    const r = await call('/api/puzzles/bulk', 'POST', { text: $('bulk').value, lang: $('bulklang').value });
     if (!r) return;
     $('bulkres').textContent = r.errors.join('\n');
     if (r.added) { $('bulk').value = ''; toast(`Added ${r.added} puzzle${r.added > 1 ? 's' : ''}`); $('toast').style.background = 'var(--go)'; setTimeout(() => ($('toast').style.background = ''), 3200); }
@@ -160,7 +163,7 @@
     try {
       const j = JSON.parse(text);
       const list = Array.isArray(j) ? j : j.puzzles || [];
-      text = list.map((x) => [x.category || 'Phrase', x.phrase, x.hint || ''].join(' | ')).join('\n');
+      text = list.map((x) => [x.category || 'Phrase', x.phrase, x.hint || '', x.lang || ''].join(' | ')).join('\n');
     } catch (_) { /* plain text */ }
     $('bulk').value = text; e.target.value = '';
     $('b-bulk').click();
@@ -180,7 +183,8 @@
     const row = e.target.closest('.pz'); if (!row) return;
     const id = row.dataset.id, c = e.target.classList;
     const field = c.contains('used') ? ['used', e.target.checked] : c.contains('cat') ? ['category', e.target.value]
-      : c.contains('phr') ? ['phrase', e.target.value] : c.contains('hnt') ? ['hint', e.target.value] : null;
+      : c.contains('phr') ? ['phrase', e.target.value] : c.contains('hnt') ? ['hint', e.target.value]
+      : c.contains('lng') ? ['lang', e.target.value] : null;
     if (field) call(`/api/puzzles/${id}`, 'PUT', { [field[0]]: field[1] }).then((r) => { if (!r) render(); });
   };
   $('puzzles').onclick = (e) => {
@@ -192,6 +196,7 @@
   // settings
   const cam = () => ({ enabled: $('camon').checked, mirror: $('mirror').checked, device_id: $('camsel').value });
   $('volume').oninput = () => act('set_settings', { volume: +$('volume').value });
+  $('language').onchange = () => act('set_settings', { language: $('language').value });
   $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 10 : +$('turntimer').value });
   $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
   $('camon').onchange = $('mirror').onchange = $('camsel').onchange = () => act('set_settings', { camera: cam() });

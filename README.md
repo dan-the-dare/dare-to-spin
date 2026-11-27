@@ -44,6 +44,9 @@ twice or echo, use headphones.
 1. **Players**: add everyone on the admin page (up to 6 fit in the top half).
 2. **Puzzles**: paste a list into the Puzzle list box, one per line: `Category | PHRASE | optional hint`
    (a few samples are pre-loaded). Phrases must fit the 12/14/14/12 board. You can also import/export files.
+   Add a 4th column `en` or `es` to say which language a puzzle is in (default English, or whatever the
+   *Language of lines with no en/es* box says): `Frase | PAN COMIDO | Algo muy fácil | es`. Accents are dropped
+   (Á → A) and `¿ ¡` are ignored, but **Ñ** is its own letter.
 3. Press **Next puzzle** (or *Play* on a specific one). The first player is up.
 4. When a player says what they want to do:
    - **Spin** → the wheel spins on the display and lands on a wedge → click the letter they call
@@ -57,6 +60,15 @@ twice or echo, use headphones.
 out, letters that can't be called right now faded) and a panel with the current player's options: SPIN, BUY A
 VOWEL ($250) and SOLVE, with unavailable ones crossed out (for example a vowel when they can't afford one). During
 a spin it says what to call next, such as "CALL A CONSONANT - $900 EACH".
+
+**Languages:** pick *Game language* under *Language, sound, camera & timer*: **English**, **Español** or
+**Spanglish**. Spanglish shows every on-screen text twice (English on top, Spanish below): messages, the player's
+options, wheel wedges, the category, "BANK / BANCO" and the sound prompt. When you show the hint it also says
+whether the puzzle is an **ENGLISH PUZZLE / ACERTIJO EN INGLÉS** or a **SPANISH PUZZLE / ACERTIJO EN ESPAÑOL**
+(the *Show hint* button works even if a puzzle has no hint text). *Next/Random puzzle* only picks puzzles in the
+chosen language (Spanglish picks from both). The host controls stay in English. Player names, puzzle text and
+hints are shown exactly as typed; the category is translated when it's one of the built-in names
+(Phrase/Frase, Title/Título, …).
 
 **Turn timer:** while the host is waiting on a player (to choose spin / vowel / solve, or to call a letter),
 a countdown bar runs on the display (default **10 seconds**, starts when the wheel stops). When it hits zero

@@ -37,7 +37,7 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, m
 .phead { display: grid; grid-template-columns: 22px 1fr 78px 78px; gap: 6px; color: var(--mut); font-size: 11px; margin-bottom: 2px; }
 
 #puzzles { max-height: 360px; overflow: auto; margin-top: 8px; }
-.pz { display: grid; grid-template-columns: 22px 96px 1fr 88px auto; gap: 5px; margin-bottom: 4px; align-items: center; font-size: 13px; }
+.pz { display: grid; grid-template-columns: 22px 96px 1fr 88px 56px auto; gap: 5px; margin-bottom: 4px; align-items: center; font-size: 13px; }
 .pz input { width: 100%; padding: 3px 6px; font-size: 13px; } .pz.used input { opacity: .45; }
 .pz button { padding: 3px 7px; font-size: 12px; }
 #bulkres { font-size: 12px; margin-top: 6px; color: #f0a79f; white-space: pre-wrap; }

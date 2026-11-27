@@ -14,9 +14,17 @@
   }
   addEventListener('resize', fit); fit();
 
+  // ---------- language (en | es | spanglish). The server sends game text already translated; these are the page's own words.
+  const UI = {
+    bank: ['BANK', 'BANCO'], spinning: ['SPINNING...', 'GIRANDO...'], time: ['TIME!', '¡TIEMPO!'],
+    gate: ['Click anywhere to enable sound', 'Haz clic para activar el sonido'],
+  };
+  let LANG = 'en';
+  const tr = (key, sep) => (LANG === 'es' ? UI[key][1] : LANG === 'spanglish' ? UI[key][0] + sep + UI[key][1] : UI[key][0]);
+
   // ---------- audio gate (browsers block autoplay until the page is clicked once)
   const gate = $('gate');
-  function checkGate() { gate.classList.toggle('hide', FORCE_MUTE || SFX.ctx.state === 'running'); }
+  function checkGate() { gate.textContent = tr('gate', '\n'); gate.classList.toggle('hide', FORCE_MUTE || SFX.ctx.state === 'running'); }
   SFX.ctx.onstatechange = checkGate;
   gate.addEventListener('click', () => SFX.ctx.resume().then(checkGate));
   addEventListener('pointerdown', () => SFX.ctx.resume());
@@ -63,10 +71,16 @@
       if (wedges.length) {
         cx.save(); cx.rotate(a0 + w / 2);
         cx.fillStyle = fg; cx.textAlign = 'right'; cx.textBaseline = 'middle';
-        const label = wedges[i].label;
-        cx.font = label.length > 7 ? 'bold 13px Arial' : 'bold 20px Arial Black, Arial';
-        if (label === 'LOSE A TURN') { cx.font = 'bold 11px Arial'; }
-        cx.fillText(label, R - 12, 0);
+        const lines = wedges[i].label.split('\n');
+        if (lines.length > 1) {                      // Spanglish: English on top, Spanish below, both small
+          cx.font = 'bold 10px Arial';
+          lines.forEach((ln, k) => cx.fillText(ln, R - 12, (k - (lines.length - 1) / 2) * 11));
+        } else {
+          const label = lines[0];
+          cx.font = label.length > 7 ? 'bold 13px Arial' : 'bold 20px Arial Black, Arial';
+          if (label === 'LOSE A TURN' || label === 'PIERDE TURNO') { cx.font = 'bold 11px Arial'; }
+          cx.fillText(label, R - 12, 0);
+        }
         cx.restore();
       }
       // peg
@@ -186,16 +200,25 @@
     el.className = st.players.length > 3 ? 'two' : '';
     el.innerHTML = st.players.map((p, i) =>
       `<div class="pl c${i % 6}${i === st.turn && st.phase !== 'idle' && st.phase !== 'round_over' ? ' active' : ''}">` +
-      `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">BANK ${money(p.total)}</div></div>` +
+      `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">${tr('bank', ' / ')} ${money(p.total)}</div></div>` +
       `<div class="round">${money(p.round)}</div></div>`).join('');
   }
 
   // ---------- available letters (always visible)
   const VOWELS = 'AEIOU';
   const lettersEl = $('letters');
-  lettersEl.innerHTML = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((l) =>
-    `<div class="lt${VOWELS.includes(l) ? ' v' : ''}" data-l="${l}">${l}</div>`).join('');
+  let lettersFor = '';
+  function buildLetters(withN) {                // Ñ only appears when Spanish is on
+    const key = withN ? 'n' : '-';
+    if (key === lettersFor) return;
+    lettersFor = key;
+    const all = withN ? 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    lettersEl.style.gridTemplateColumns = `repeat(${withN ? 14 : 13}, 1fr)`;
+    lettersEl.innerHTML = [...all].map((l) =>
+      `<div class="lt${VOWELS.includes(l) ? ' v' : ''}" data-l="${l}">${l}</div>`).join('');
+  }
   function renderLetters(st) {
+    buildLetters(LANG !== 'en');
     // while a letter is being called, fade the ones that can't be called (consonants vs. vowels)
     const need = st.phase === 'consonant' ? (st.free ? '' : 'c') : st.phase === 'vowel' ? 'v' : '';
     lettersEl.querySelectorAll('.lt').forEach((e) => {
@@ -208,7 +231,8 @@
   // ---------- the current player's options
   function renderChoices(st, spinning) {
     const c = st.choices;
-    const chips = spinning ? [{ label: 'SPINNING...', state: 'info' }] : c.options;
+    const chips = spinning ? [{ label: tr('spinning', '\n'), state: 'info' }] : c.options;
+    $('choices').className = LANG === 'spanglish' ? 'bi' : '';
     $('choices').innerHTML =
       (c.who ? `<div class="who c${c.turn % 6}">${esc(c.who)}</div>` : '') +
       chips.map((o) => `<div class="chip ${o.state}">${esc(o.label)}</div>`).join('');
@@ -254,7 +278,7 @@
     const left = (T.deadline - now) / 1000;
     const out = left <= 0;
     const frac = Math.max(0, Math.min(1, left / T.seconds));
-    const txt = out ? 'TIME!' : String(Math.ceil(Math.min(left, T.seconds)));
+    const txt = out ? tr('time', ' / ') : String(Math.ceil(Math.min(left, T.seconds)));
     const cls = 'on' + (out ? ' out' : frac <= 0.3 ? ' low' : frac <= 0.6 ? ' mid' : '');
     if (timerEl.className !== cls) timerEl.className = cls;
     if (txt !== timerTxt.textContent) timerTxt.textContent = txt;
@@ -268,6 +292,10 @@
   let seenSeq = null, seenSpin = null, animating = false, latest = null;
 
   function render(st, initial) {
+    LANG = st.settings.language || 'en';
+    document.documentElement.lang = LANG === 'es' ? 'es' : 'en';
+    stage.classList.toggle('bi', LANG === 'spanglish');
+    checkGate();
     const events = st.events.filter((e) => seenSeq !== null && e.seq > seenSeq && !initial);
     seenSeq = st.events.length ? st.events[st.events.length - 1].seq : (seenSeq || 0);
     const fast = events.some((e) => e.type === 'solve' || e.type === 'reveal_all');
@@ -280,7 +308,8 @@
     renderChoices(st, false);
     updateBoard(st, fast);
     $('cat').innerHTML = esc(st.category) || '&nbsp;';
-    $('hint').textContent = st.hint || '';
+    $('hint').innerHTML = (st.hint_tag ? `<b class="tag">${esc(st.hint_tag).replace(/\n/g, ' / ')}</b>` : '') +
+      (st.hint_tag && st.hint ? ' &middot; ' : '') + esc(st.hint || '');
     $('msg').textContent = st.message || '';
     SFX.setVolume(st.settings.volume, st.settings.muted || FORCE_MUTE);
     applyCamera(st.settings.camera);

@@ -120,7 +120,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
         args = dict(body)
         try:
             if kind == "new_puzzle":
-                puzzle = store.pick(body.get("id"), bool(body.get("random")))
+                puzzle = store.pick(body.get("id"), bool(body.get("random")), game.s["settings"]["language"])
                 game.new_puzzle(puzzle)
                 store.mark_used(puzzle["id"])
             elif kind in ACTIONS:
@@ -141,7 +141,10 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
 
     @app.post("/api/puzzles/bulk")
     async def puzzles_bulk(body: dict = Body(...)):
-        added, errors = store.bulk_add(str(body.get("text", "")))
+        try:
+            added, errors = store.bulk_add(str(body.get("text", "")), str(body.get("lang") or "en"))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         gamelog.log("puzzles_bulk_add", added=added, errors=len(errors), total=len(store.puzzles))
         await broadcast()
         return {"added": added, "errors": errors}
@@ -188,7 +191,8 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
     @app.get("/api/puzzles/export")
     async def puzzles_export():
         text = "\n".join(
-            " | ".join([p["category"], p["phrase"]] + ([p["hint"]] if p["hint"] else []))
+            " | ".join([p["category"], p["phrase"]] + ([p["hint"]] if p["hint"] or p.get("lang", "en") != "en" else [])
+                       + ([p["lang"]] if p.get("lang", "en") != "en" else []))
             for p in store.puzzles
         )
         return JSONResponse({"text": text}, headers={"Content-Disposition": 'attachment; filename="puzzles.json"'})

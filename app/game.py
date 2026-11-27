@@ -4,8 +4,12 @@ from __future__ import annotations
 import copy
 import random
 import time
+import unicodedata
+
+from . import i18n
 
 VOWELS = "AEIOU"
+LETTERS = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"
 VOWEL_COST = 250
 MAX_PLAYERS = 6
 FREE_PLAY_VALUE = 500
@@ -27,7 +31,20 @@ class GameError(Exception):
 
 # ---------------------------------------------------------------- helpers
 def is_letter(ch: str) -> bool:
-    return len(ch) == 1 and "A" <= ch <= "Z"
+    return len(ch) == 1 and ("A" <= ch <= "Z" or ch == "Ñ")
+
+
+def normalize_phrase(text: str) -> str:
+    """Uppercase, strip accents (Á->A, Ü->U) but keep Ñ as its own letter, drop ¿ and ¡, squeeze spaces."""
+    out = []
+    for ch in unicodedata.normalize("NFC", str(text).upper()):
+        if ch in "¿¡":
+            continue
+        if ch == "Ñ":
+            out.append(ch)
+        else:
+            out.append("".join(c for c in unicodedata.normalize("NFD", ch) if not unicodedata.combining(c)))
+    return " ".join("".join(out).split())
 
 
 def parse_wedges(spec) -> list[dict]:
@@ -100,6 +117,7 @@ def default_settings() -> dict:
     return {
         "volume": 0.7,
         "muted": False,
+        "language": "en",  # en | es | spanglish (on-screen text; Spanglish shows both)
         "turn_timer": DEFAULT_TURN_SECONDS,  # seconds a player gets to act; 0 = no timer
         "camera": {"enabled": True, "device_id": "", "mirror": True},
     }
@@ -111,7 +129,7 @@ def fresh_state() -> dict:
         "turn": 0,
         "phase": "idle",  # idle | turn | consonant | vowel | solving | round_over
         "round": 0,
-        "puzzle": None,  # {id, category, hint, phrase, grid}
+        "puzzle": None,  # {id, category, hint, lang, phrase, grid}
         "used": [],
         "revealed_all": False,
         "hint_visible": False,
@@ -126,7 +144,8 @@ def fresh_state() -> dict:
         "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
         "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
         "timer_start": None,  # server time the current turn timer started (None = no timer running)
-        "message": "Add players and start a puzzle",
+        "message": i18n.t("start", "en"),
+        "msg": [["start", {}]],  # the message as (key, args) parts, so it can be re-rendered when the language changes
         "settings": default_settings(),
     }
 
@@ -139,6 +158,8 @@ class Game:
             settings["camera"] = {**default_settings()["camera"], **state.get("settings", {}).get("camera", {})}
             self.s.update(state)
             self.s["settings"] = settings
+            if "msg" not in state:
+                self.s["msg"] = None  # older save: keep its rendered message text
         self.rng = rng or random.Random()
         self.now = time.time
         self._undo: list[dict] = []
@@ -156,6 +177,23 @@ class Game:
         self.s["seq"] += 1
         self.s["events"].append({"seq": self.s["seq"], "type": type_, **data})
         del self.s["events"][:-20]
+
+    @property
+    def lang(self) -> str:
+        return i18n.norm_lang(self.s["settings"].get("language"))
+
+    def _rerender(self):
+        if self.s["msg"]:
+            self.s["message"] = i18n.render(self.s["msg"], self.lang)
+
+    def _say(self, key: str, **kw):
+        self.s["msg"] = [[key, kw]]
+        self._rerender()
+
+    def _say_more(self, key: str, **kw):
+        if self.s["msg"] is not None:
+            self.s["msg"].append([key, kw])
+            self._rerender()
 
     @property
     def player(self) -> dict:
@@ -219,7 +257,7 @@ class Game:
         self.s["turn"] = index
         if self.s["phase"] in ("consonant", "vowel", "solving"):
             self.s["phase"] = "turn"
-        self.s["message"] = f"{self.player['name']}'s turn"
+        self._say("turn_of", name=self.player["name"])
 
     def reset_scores(self):
         self._snap()
@@ -230,7 +268,8 @@ class Game:
     def new_puzzle(self, puzzle: dict):
         if not self.s["players"]:
             raise GameError("Add at least one player first")
-        grid = build_layout(puzzle["phrase"])
+        phrase = normalize_phrase(puzzle["phrase"])
+        grid = build_layout(phrase)
         if grid is None:
             raise GameError("That phrase does not fit on the board")
         self._snap()
@@ -240,7 +279,8 @@ class Game:
             "id": puzzle["id"],
             "category": puzzle.get("category", ""),
             "hint": puzzle.get("hint", ""),
-            "phrase": puzzle["phrase"].upper(),
+            "lang": i18n.norm_puzzle_lang(puzzle.get("lang")),
+            "phrase": phrase,
             "grid": grid,
         }
         s["used"] = []
@@ -252,7 +292,7 @@ class Game:
         for p in s["players"]:
             p["round"] = 0
         s["turn"] = (s["round"] - 1) % len(s["players"])
-        s["message"] = f"{self.player['name']}, spin the wheel!"
+        self._say("spin_prompt", name=self.player["name"])
         self._event("new_puzzle")
 
     def show_hint(self, visible: bool = True):
@@ -264,7 +304,7 @@ class Game:
         self._snap()
         self.s["revealed_all"] = True
         self.s["phase"] = "round_over"
-        self.s["message"] = "The puzzle is revealed"
+        self._say("revealed")
         self._event("reveal_all")
 
     # --------------------------------------------------------------- turns
@@ -298,22 +338,22 @@ class Game:
         s["free"] = False
         if w["type"] == "cash":
             s["phase"] = "consonant"
-            s["message"] = f"{name}: {w['label']} - pick a consonant"
+            self._say("cash", name=name, label=w["label"])
         elif w["type"] == "free":
             s["phase"] = "consonant"
             s["free"] = True
-            s["message"] = f"{name}: FREE PLAY - pick any letter!"
+            self._say("free", name=name)
             self._event("free_play")
         elif w["type"] == "bankrupt":
             self.player["round"] = 0
             self._next_player()
             s["phase"] = "turn"
-            s["message"] = f"BANKRUPT! {name} loses everything. {self.player['name']}'s turn"
+            self._say("bankrupt", name=name, next=self.player["name"])
             self._event("bankrupt")
         else:  # lose a turn
             self._next_player()
             s["phase"] = "turn"
-            s["message"] = f"Lose a turn! {self.player['name']}'s turn"
+            self._say("lose_turn", next=self.player["name"])
             self._event("lose_turn")
 
     def buy_vowel(self):
@@ -327,12 +367,12 @@ class Game:
             raise GameError("No vowels left in the puzzle")
         self._snap()
         self.s["phase"] = "vowel"
-        self.s["message"] = f"{self.player['name']} buys a vowel (${VOWEL_COST})"
+        self._say("buy_vowel", name=self.player["name"], cost=VOWEL_COST)
 
     def guess(self, letter: str):
-        letter = (letter or "").strip().upper()
+        letter = normalize_phrase(letter or "")
         if not is_letter(letter):
-            raise GameError("Enter a single letter A-Z")
+            raise GameError("Enter a single letter A-Z (or Ñ)")
         self._require_puzzle_live()
         self._require_not_spinning()
         s = self.s
@@ -360,21 +400,21 @@ class Game:
                 wedge = s["wedges"][s["wedge"]]
                 gain = wedge["value"] * count
                 p["round"] += gain
-                s["message"] = f"{count} {letter}{'s' if count > 1 else ''}! {name} earns ${gain}"
+                self._say("hit_earn", count=count, letter=letter, s="s" if count > 1 else "", name=name, gain=gain)
             else:
-                s["message"] = f"{count} {letter}{'s' if count > 1 else ''}! {name} keeps the turn"
+                self._say("hit_keep", count=count, letter=letter, s="s" if count > 1 else "", name=name)
             self._event("letter", letter=letter, count=count)
             s["phase"] = "turn"
             s["free"] = False
             if not self._hidden_letters():
-                s["message"] += " - the board is full, solve it!"
+                self._say_more("board_full")
         else:
             self._event("miss", letter=letter)
             if phase == "consonant" and s["free"]:
-                s["message"] = f"No {letter}. Free play - {name} keeps the turn"
+                self._say("miss_free", letter=letter, name=name)
             else:
                 self._next_player()
-                s["message"] = f"No {letter}. {self.player['name']}'s turn"
+                self._say("miss", letter=letter, next=self.player["name"])
             s["phase"] = "turn"
             s["free"] = False
 
@@ -385,7 +425,7 @@ class Game:
             raise GameError("Finish the current action first")
         self._snap()
         self.s["phase"] = "solving"
-        self.s["message"] = f"{self.player['name']} is solving the puzzle..."
+        self._say("solving", name=self.player["name"])
 
     def solve_result(self, correct: bool):
         if self.s["phase"] != "solving":
@@ -398,20 +438,20 @@ class Game:
             self.player["total"] += gained
             s["revealed_all"] = True
             s["phase"] = "round_over"
-            s["message"] = f"{name} solved it! +${gained}"
+            self._say("solved", name=name, gained=gained)
             self._event("solve")
         else:
             self._event("miss", letter="")
             self._next_player()
             s["phase"] = "turn"
-            s["message"] = f"Sorry {name}. {self.player['name']}'s turn"
+            self._say("wrong", name=name, next=self.player["name"])
 
     def cancel(self):
         if self.s["phase"] not in ("vowel", "solving"):
             raise GameError("Nothing to cancel")
         self._snap()
         self.s["phase"] = "turn"
-        self.s["message"] = f"{self.player['name']}'s turn"
+        self._say("turn_of", name=self.player["name"])
 
     def pass_turn(self):
         self._require_puzzle_live()
@@ -419,7 +459,7 @@ class Game:
         self._next_player()
         self.s["phase"] = "turn"
         self.s["free"] = False
-        self.s["message"] = f"{self.player['name']}'s turn"
+        self._say("turn_of", name=self.player["name"])
 
     # ------------------------------------------------------------- misc
     def sfx(self, name: str):
@@ -432,8 +472,13 @@ class Game:
         self.s["wedge"] = None
         self.s["spin"] = None
 
-    def set_settings(self, volume=None, muted=None, camera=None, turn_timer=None):
+    def set_settings(self, volume=None, muted=None, camera=None, turn_timer=None, language=None):
         st = self.s["settings"]
+        if language is not None:
+            if language not in i18n.LANGS:
+                raise GameError("Language must be en, es or spanglish")
+            st["language"] = language
+            self._rerender()
         if turn_timer is not None:
             try:
                 st["turn_timer"] = max(0, min(MAX_TURN_SECONDS, int(turn_timer)))
@@ -455,7 +500,7 @@ class Game:
         self.s.update(keep)
         self.s["spin_ends_at"] = 0.0
         self._timer_sig = None  # always give the restored player a fresh clock
-        self.s["message"] = "Undid the last action"
+        self._say("undo")
 
     # ------------------------------------------------------------ what the player can do
     def choices(self) -> dict:
@@ -466,13 +511,15 @@ class Game:
         s = self.s
         phase = s["phase"]
 
+        lang = self.lang
+
         def info(i, label):
             return {"id": i, "label": label, "state": "info"}
 
         if phase == "idle":
-            return {"who": None, "turn": None, "options": [info("wait", "WAITING FOR A PUZZLE")]}
+            return {"who": None, "turn": None, "options": [info("wait", i18n.t("c_wait", lang))]}
         if phase == "round_over":
-            return {"who": None, "turn": None, "options": [info("over", "ROUND OVER")]}
+            return {"who": None, "turn": None, "options": [info("over", i18n.t("c_over", lang))]}
         p = self.player
         if phase == "turn":
             hidden = self._hidden_letters()
@@ -482,18 +529,19 @@ class Game:
             def opt(i, label, ok):
                 return {"id": i, "label": label if ok else label + " \u2715", "state": "ok" if ok else "no"}
 
-            options = [opt("spin", "SPIN", can_spin), opt("vowel", f"BUY A VOWEL ${VOWEL_COST}", can_vowel),
-                       opt("solve", "SOLVE", True)]
+            options = [opt("spin", i18n.t("c_spin", lang), can_spin),
+                       opt("vowel", i18n.t("c_vowel", lang, cost=VOWEL_COST), can_vowel),
+                       opt("solve", i18n.t("c_solve", lang), True)]
         elif phase == "consonant":
             if s["free"]:
-                options = [info("consonant", "ANY LETTER - FREE PLAY!")]
+                options = [info("consonant", i18n.t("c_free", lang))]
             else:
                 wedge = s["wedges"][s["wedge"]]
-                options = [info("consonant", f"CALL A CONSONANT - {wedge['label']} EACH")]
+                options = [info("consonant", i18n.t("c_consonant", lang, label=wedge["label"]))]
         elif phase == "vowel":
-            options = [info("vowel", f"CALL A VOWEL (${VOWEL_COST})")]
+            options = [info("vowel", i18n.t("c_callvowel", lang, cost=VOWEL_COST))]
         else:  # solving
-            options = [info("solve", "SOLVE THE PUZZLE!")]
+            options = [info("solve", i18n.t("c_solving", lang))]
         return {"who": p["name"], "turn": s["turn"], "options": options}
 
     # ------------------------------------------------------------ turn timer
@@ -539,11 +587,11 @@ class Game:
         s["phase"] = "turn"
         s["free"] = False
         if len(s["players"]) == 1:
-            s["message"] = f"Time's up, {name}! Still your turn"
+            self._say("timeout_solo", name=name)
         else:
-            s["message"] = f"Time's up! {name} loses the turn. {self.player['name']}'s turn"
+            self._say("timeout", name=name, next=self.player["name"])
         if self.timer_paused():
-            s["message"] += " (timer paused until the host acts)"
+            self._say_more("timer_paused")
         self._event("timeout")
 
     def _timer_view(self):
@@ -582,11 +630,12 @@ class Game:
             "phase": s["phase"],
             "round": s["round"],
             "puzzle_id": p["id"] if p else None,
-            "category": p["category"] if p else "",
+            "category": i18n.category_label(p["category"], self.lang) if p else "",
             "hint": p["hint"] if p and s["hint_visible"] else "",
+            "hint_tag": i18n.hint_tag(p.get("lang", "en"), self.lang) if p and s["hint_visible"] else "",
             "board": self._board(),
             "used": s["used"],
-            "wedges": [{"label": w["label"], "type": w["type"]} for w in s["wedges"]],
+            "wedges": [{"label": i18n.wedge_label(w, self.lang), "type": w["type"]} for w in s["wedges"]],
             "wedge": s["wedge"],
             "spin": s["spin"],
             "events": s["events"],
@@ -603,6 +652,8 @@ class Game:
         d.update(
             phrase=p["phrase"] if p else "",
             full_hint=p["hint"] if p else "",
+            puzzle_lang=p.get("lang", "en") if p else "en",
+            letters=LETTERS,
             hint_visible=self.s["hint_visible"],
             free=self.s["free"],
             can_undo=bool(self._undo),

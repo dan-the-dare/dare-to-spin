@@ -3,7 +3,7 @@ import random
 import pytest
 from fastapi.testclient import TestClient
 
-from app.game import VOWEL_COST, Game, GameError, build_layout, parse_wedges
+from app.game import VOWEL_COST, Game, GameError, build_layout, normalize_phrase, parse_wedges
 from app.main import create_app
 from app.store import SEED_PUZZLES, Store
 
@@ -518,3 +518,123 @@ def test_options_for_consonant_vowel_free_play_and_solving():
     g.cancel()
     spin(g, 4)  # FREE PLAY
     assert opts(g)[2] == ["ANY LETTER - FREE PLAY!"] and g.public_state()["free"] is True
+
+
+# ------------------------------------------------------------ languages
+def test_default_language_is_english():
+    g = make_game()
+    assert g.s["settings"]["language"] == "en"
+    assert g.public_state()["message"] == "Ann, spin the wheel!"
+
+
+def test_spanish_messages_and_options():
+    g = make_game()
+    g.set_settings(language="es")
+    assert g.public_state()["message"] == "¡Ann, gira la rueda!"  # re-rendered on the switch
+    assert g.choices()["options"][0]["label"] == "GIRAR"
+    spin(g, 0)
+    assert g.s["message"] == "Ann: $500 - elige una consonante"
+    assert g.choices()["options"][0]["label"] == "DI UNA CONSONANTE - $500 C/U"
+    assert {w["label"] for w in g.public_state()["wedges"]} >= {"BANCARROTA", "PIERDE TURNO", "JUEGO LIBRE"}
+
+
+def test_spanglish_shows_both_languages_everywhere():
+    g = make_game()
+    g.set_settings(language="spanglish")
+    st = g.public_state()
+    assert st["message"] == "Ann, spin the wheel!\n¡Ann, gira la rueda!"
+    assert st["choices"]["options"][0]["label"].split("\n") == ["SPIN", "GIRAR"]
+    assert next(w for w in st["wedges"] if w["type"] == "bankrupt")["label"] == "BANKRUPT\nBANCARROTA"
+    spin(g, 0)
+    g.guess("L")
+    assert g.s["message"] == "3 Ls! Ann earns $1500\n¡3 L! Ann gana $1500"
+    spin(g, 0)
+    g.guess("Z")  # miss
+    assert g.s["message"] == "No Z. Bob's turn\nNo hay Z. Turno de Bob"
+
+
+def test_suffix_parts_stay_in_one_language_per_line():
+    g = make_game(phrase="BC", players=("Ann",))
+    g.set_settings(language="spanglish")
+    spin(g, 0)
+    g.guess("B")
+    spin(g, 0)
+    g.guess("C")
+    assert g.s["message"].endswith(" - the board is full, solve it!\n¡1 C! Ann gana $500 - ¡el tablero está lleno, resuélvelo!")
+
+
+def test_hint_tag_only_in_spanglish_and_names_the_puzzle_language():
+    g = make_game()
+    g.new_puzzle({"id": "e", "category": "Frase", "phrase": "PAN COMIDO", "hint": "Algo fácil", "lang": "es"})
+    g.show_hint()
+    assert g.public_state()["hint_tag"] == ""
+    g.set_settings(language="spanglish")
+    st = g.public_state()
+    assert st["hint_tag"] == "SPANISH PUZZLE\nACERTIJO EN ESPAÑOL" and st["hint"] == "Algo fácil"
+    assert st["category"] == "Phrase\nFrase"
+    g.new_puzzle({"id": "f", "category": "Phrase", "phrase": "BREAK THE ICE"})
+    g.show_hint()
+    assert g.public_state()["hint_tag"] == "ENGLISH PUZZLE\nACERTIJO EN INGLÉS"
+    g.show_hint(False)
+    assert g.public_state()["hint_tag"] == ""
+
+
+def test_spanish_letters_accents_and_enye():
+    assert normalize_phrase("¿Más vale tarde que nunca?") == "MAS VALE TARDE QUE NUNCA?"
+    assert normalize_phrase("cumpleaños") == "CUMPLEAÑOS"
+    g = make_game(phrase="Cien años de soledad", players=("Ann",))
+    assert g.s["puzzle"]["phrase"] == "CIEN AÑOS DE SOLEDAD"
+    spin(g, 0)
+    g.guess("ñ")
+    assert "Ñ" in g.s["used"] and g.player["round"] == 500
+    spin(g, 0)
+    g.guess("n")
+    assert "N" in g.s["used"]
+
+
+def test_bad_language_rejected():
+    g = make_game()
+    with pytest.raises(GameError):
+        g.set_settings(language="klingon")
+
+
+def test_old_save_without_msg_keeps_its_message():
+    g = Game({"message": "old text", "settings": {}})
+    assert g.public_state()["message"] == "old text"
+    g.set_settings(language="es")
+    assert g.public_state()["message"] == "old text"
+
+
+def test_puzzle_picking_follows_language(tmp_path):
+    st = Store(tmp_path)
+    assert st.pick(language="es")["lang"] == "es"
+    assert st.pick(language="en")["lang"] == "en"
+    for p in st.puzzles:
+        if p["lang"] == "es":
+            p["used"] = True
+    with pytest.raises(ValueError, match="Spanish"):
+        st.pick(language="es")
+    assert st.pick(language="spanglish")["lang"] == "en"
+
+
+def test_bulk_add_language_column(tmp_path):
+    st = Store(tmp_path)
+    st.puzzles = []
+    added, errors = st.bulk_add("Frase | PAN COMIDO | Fácil | es\nPhrase | BREAK THE ICE\nFrase | EL REY LEÓN | | ES\nX | HI | | klingon")
+    assert added == 3 and len(errors) == 1 and "klingon" in errors[0]
+    assert [p["lang"] for p in st.puzzles] == ["es", "en", "es"]
+    assert st.puzzles[2]["phrase"] == "EL REY LEON"
+    st.puzzles = []
+    st.bulk_add("Frase | PAN COMIDO", default_lang="es")
+    assert st.puzzles[0]["lang"] == "es"
+
+
+def test_language_over_the_api(tmp_path):
+    client = TestClient(create_app(tmp_path))
+    assert client.post("/api/action", json={"type": "set_settings", "language": "es"}).status_code == 200
+    assert client.post("/api/action", json={"type": "set_settings", "language": "xx"}).status_code == 400
+    assert client.get("/api/state").json()["settings"]["language"] == "es"
+    client.post("/api/action", json={"type": "add_player", "name": "Ana"})
+    assert client.post("/api/action", json={"type": "new_puzzle", "random": True}).status_code == 200
+    assert client.get("/api/state").json()["puzzle_lang"] == "es"
+    assert "| es" in client.get("/api/puzzles/export").json()["text"]
