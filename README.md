@@ -11,7 +11,7 @@ via OBS. All game graphics sit in the top half of the frame, so your face stays 
 
 ## 1. Install (Windows)
 
-1. Install **Python 3.10+** (python.org) and then `pip install pipenv`.
+1. Install **64-bit Python 3.11+** (python.org) and then `pip install pipenv`.
 2. Install **OBS Studio** (obsproject.com), version 28 or newer (Virtual Camera is built in).
 3. Double-click **`run.bat`** (first run installs dependencies). It opens the host page at
    <http://localhost:8000/admin>. Leave the window open.
