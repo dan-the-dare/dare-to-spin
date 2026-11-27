@@ -186,6 +186,7 @@ class Game:
             if "msg" not in state:
                 self.s["msg"] = None  # older save: keep its rendered message text
             self._use_builtin_wheel()
+            self._park_if_no_players()  # a save that was left with a live puzzle and nobody playing
         self.rng = rng or random.Random()
         self.now = time.time
         self._undo: list[dict] = []
@@ -277,6 +278,15 @@ class Game:
             self.s["turn"] -= 1
         if self.s["turn"] >= len(self.s["players"]):
             self.s["turn"] = 0
+        self._park_if_no_players()
+
+    def _park_if_no_players(self):
+        """Nobody left to take a turn: stop the live puzzle (add a player and start a new one to carry on)."""
+        s = self.s
+        if not s["players"] and s["phase"] not in ("idle", "round_over"):
+            s["phase"], s["fun"], s["free"], s["wedge"], s["turn"] = "idle", None, False, None, 0
+            s["timer_start"] = None
+            self._say("no_players")
 
     def rename_player(self, index: int, name: str):
         self._check_idx(index)

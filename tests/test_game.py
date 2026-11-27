@@ -1,3 +1,4 @@
+import copy
 import random
 
 import pytest
@@ -1010,3 +1011,45 @@ def test_replaying_the_same_puzzle_starts_a_fresh_round_with_a_hidden_board():
     pub = g.public_state()
     assert pub["round"] == r1 + 1 and pub["puzzle_id"] == "same"  # the display keys off round, not just the id
     assert pub["used"] == [] and all(c["c"] == "" for row in pub["board"] for c in row)
+
+
+# ---------------------------------------------------------------- removing every player mid-puzzle
+def _remove_everyone(g):
+    while g.s["players"]:
+        g.remove_player(0)
+
+
+@pytest.mark.parametrize("setup", ["turn", "consonant", "vowel", "solving", "fun"])
+def test_removing_all_players_mid_puzzle_does_not_crash(setup):
+    g = make_game()
+    if setup == "fun":
+        set_wheel(g, "KARAOKE, KARAOKE, KARAOKE, 500")
+        spin(g, 0)
+    elif setup == "consonant":
+        spin(g, 0)
+    elif setup == "vowel":
+        g.player["round"] = 1000
+        g.buy_vowel()
+    elif setup == "solving":
+        g.solve_start()
+    _remove_everyone(g)
+    assert g.s["phase"] == "idle" and g.s["fun"] is None
+    g.public_state(); g.admin_state()  # used to raise IndexError: list index out of range
+    assert not g.timed_out()
+    for action in (g.spin, g.pass_turn, g.solve_start, g.buy_vowel, g.reveal_all):
+        with pytest.raises(GameError):
+            action()
+    with pytest.raises(GameError, match="Add at least one player"):
+        g.new_puzzle({"id": "q", "category": "", "phrase": "HELLO"})
+    g.add_player("Zed")  # and the game carries on with a fresh puzzle
+    g.new_puzzle({"id": "q", "category": "", "phrase": "HELLO"})
+    assert g.s["phase"] == "turn" and g.player["name"] == "Zed"
+
+
+def test_a_saved_game_with_a_live_puzzle_and_no_players_loads_cleanly():
+    g = make_game()
+    state = copy.deepcopy(g.s)
+    state["players"], state["turn"] = [], 0  # what an old/crashed save could look like
+    g2 = Game(state)
+    assert g2.s["phase"] == "idle"
+    g2.public_state(); g2.admin_state()

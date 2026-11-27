@@ -36,6 +36,7 @@ TEXT = {
                 "¡Se acabó el tiempo! {name} pierde el turno. Turno de {next}"),
     "timer_paused": (" (timer paused until the host acts)", " (temporizador en pausa hasta que el anfitrión actúe)"),
     "undo": ("Undid the last action", "Se deshizo la última acción"),
+    "no_players": ("No players left - add a player to continue", "No quedan jugadores - agrega uno para continuar"),
     # fun spaces: the host does something, then continues the game by hand
     "fun_karaoke": ("{name} landed on KARAOKE! Time to sing!", "¡{name} cayó en KARAOKE! ¡A cantar!"),
     "fun_donation": ("{name} landed on DONATION! A $1 gift to charity", "¡{name} cayó en DONACIÓN! $1 para una causa benéfica"),
