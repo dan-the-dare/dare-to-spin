@@ -67,14 +67,18 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .pl .total { font-size: 11px; opacity: .9; font-weight: bold; white-space: nowrap; }
 .pl .round { text-align: right; font: 900 23px/1 "Arial Black", sans-serif; text-shadow: 0 2px 0 rgba(0,0,0,.35); white-space: nowrap; }
 
-/* available letters: lit = still in play, struck out = already called, faded = can't be called right now */
+/* available letters. Four clearly different looks:
+     white tile  = consonant still in play      orange tile = vowel still in play (costs $250)
+     green glow  = you can call this one now    grey tile   = in play, but can't be called right now
+     dashed empty = already called */
 #letters { position: absolute; left: 280px; top: 450px; width: 430px; height: 66px; display: grid;
-  grid-template-columns: repeat(13, 1fr); grid-auto-rows: 32px; gap: 2px; }
-.lt { border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #111;
+  grid-template-columns: repeat(13, 1fr); grid-auto-rows: 32px; gap: 3px; }
+.lt { position: relative; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #111; box-sizing: border-box;
   background: linear-gradient(#fff, #dfe6ee); box-shadow: 0 2px 0 #8a96a6; font: 900 20px/1 "Arial Black", Arial, sans-serif; }
-.lt.v { background: linear-gradient(#ffe9a0, #f2c230); box-shadow: 0 2px 0 #9a7400; }   /* vowels cost $250 */
-.lt.dim { opacity: .4; }
-.lt.used { background: rgba(0,0,0,.5); color: rgba(255,255,255,.25); box-shadow: none; text-decoration: line-through; }
+.lt.v { background: linear-gradient(#ffc24d, #ff8a00); color: #3a1c00; box-shadow: 0 2px 0 #a85500; }
+.lt.pick { z-index: 1; box-shadow: 0 0 0 3px #2bdc72, 0 0 12px 2px rgba(43, 220, 114, .85); }
+.lt.locked { background: #7d869a; color: #3c4458; box-shadow: none; }
+.lt.used { background: transparent; border: 2px dashed rgba(255,255,255,.3); color: rgba(255,255,255,.3); box-shadow: none; text-decoration: line-through; }
 
 /* what the current player can do */
 #choices { position: absolute; left: 280px; top: 520px; width: 430px; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 6px;
@@ -85,6 +89,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .chip.ok { background: linear-gradient(#35c46a, #12713a); border: 2px solid #8ff0b0; }
 .chip.no { background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.2); color: rgba(255,255,255,.45); text-decoration: line-through; }
 .chip.info { background: linear-gradient(#2b6bff, #1648a8); border: 2px solid #9cc0ff; }
+/* chips match the letter tiles: consonants white, vowels orange */
+.chip.o-consonant { background: linear-gradient(#fff, #dfe6ee); border-color: #fff; color: #111; }
+.chip.o-vowel.ok, .chip.o-vowel.info { background: linear-gradient(#ffc24d, #ff8a00); border-color: #ffe0a0; color: #3a1c00; }
 
 #msg { position: absolute; left: 280px; top: 592px; width: 430px; height: 44px; display: flex; align-items: center; justify-content: center;
   text-align: center; font: bold 17px/1.15 Arial, sans-serif; color: #ffe27a; text-shadow: 0 2px 0 #000, 0 0 8px #000; }

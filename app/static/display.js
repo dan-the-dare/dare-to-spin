@@ -218,12 +218,14 @@
   }
   function renderLetters(st) {
     buildLetters(LANG !== 'en');
-    // while a letter is being called, fade the ones that can't be called (consonants vs. vowels)
-    const need = st.phase === 'consonant' ? (st.free ? '' : 'c') : st.phase === 'vowel' ? 'v' : '';
+    // while a letter is being called: glow the ones that can be picked, grey out the rest that are still in play
+    const calling = st.phase === 'consonant' || st.phase === 'vowel';
     lettersEl.querySelectorAll('.lt').forEach((e) => {
-      const l = e.dataset.l, isV = VOWELS.includes(l);
-      e.classList.toggle('used', st.used.includes(l));
-      e.classList.toggle('dim', !st.used.includes(l) && ((need === 'c' && isV) || (need === 'v' && !isV)));
+      const l = e.dataset.l, isV = VOWELS.includes(l), used = st.used.includes(l);
+      const callable = calling && !used && (st.phase === 'vowel' ? isV : st.free || !isV);
+      e.classList.toggle('used', used);
+      e.classList.toggle('pick', callable);
+      e.classList.toggle('locked', calling && !used && !callable);
     });
   }
 
@@ -234,7 +236,7 @@
     $('choices').className = LANG === 'spanglish' ? 'bi' : '';
     $('choices').innerHTML =
       (c.who ? `<div class="who c${c.turn % 6}">${esc(c.who)}</div>` : '') +
-      chips.map((o) => `<div class="chip ${o.state}">${esc(o.label)}</div>`).join('');
+      chips.map((o) => `<div class="chip ${o.state}${o.id ? ' o-' + o.id : ''}">${esc(o.label)}</div>`).join('');
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
