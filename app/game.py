@@ -1,4 +1,4 @@
-"""Pure Wheel of Fortune game logic. No I/O; state is a plain JSON-able dict."""
+"""Pure Dare to Spin game logic. No I/O; state is a plain JSON-able dict."""
 from __future__ import annotations
 
 import copy

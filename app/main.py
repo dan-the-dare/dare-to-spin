@@ -1,4 +1,4 @@
-"""Wheel of Fortune server: game API, websocket push, admin + display pages."""
+"""Dare to Spin server: game API, websocket push, admin + display pages."""
 from __future__ import annotations
 
 import argparse
@@ -29,7 +29,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
     store = Store(Path(data_dir or os.environ.get("WOF_DATA_DIR") or DEFAULT_DATA))
     game = Game(store.load_game())
     clients: list[tuple[WebSocket, str]] = []
-    app = FastAPI(title="Wheel of Fortune")
+    app = FastAPI(title="Dare to Spin")
     app.state.game, app.state.store = game, store
 
     def view(role: str) -> dict:
@@ -147,7 +147,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
 def main():
     import uvicorn
 
-    ap = argparse.ArgumentParser(description="Wheel of Fortune for video calls")
+    ap = argparse.ArgumentParser(description="Dare to Spin - a wheel game for video calls")
     ap.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to control from a phone/another PC")
     ap.add_argument("--port", type=int, default=8000)
     args = ap.parse_args()

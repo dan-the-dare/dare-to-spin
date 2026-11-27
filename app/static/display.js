@@ -1,16 +1,18 @@
 (() => {
   const q = new URLSearchParams(location.search);
-  const NO_CAM = q.get('cam') === '0';
+  const TRANSPARENT = q.get('transparent') === '1';   // for OBS: graphics only, camera comes from OBS
+  const NO_CAM = q.get('cam') === '0' || TRANSPARENT;
+  if (TRANSPARENT) document.documentElement.classList.add('transparent');
   const FORCE_MUTE = q.get('mute') === '1';
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
 
-  // ---------- scale 1280x720 stage to the window (OBS at 1280x720 => 1:1)
+  // ---------- scale 720x1280 portrait stage to the window (OBS at 720x1280 => 1:1)
   function fit() {
-    const s = Math.min(innerWidth / 1280, innerHeight / 720);
+    const s = Math.min(innerWidth / 720, innerHeight / 1280);
     stage.style.transform = `scale(${s})`;
-    stage.style.left = (innerWidth - 1280 * s) / 2 + 'px';
-    stage.style.top = (innerHeight - 720 * s) / 2 + 'px';
+    stage.style.left = (innerWidth - 720 * s) / 2 + 'px';
+    stage.style.top = (innerHeight - 1280 * s) / 2 + 'px';
   }
   addEventListener('resize', fit); fit();
 
@@ -155,8 +157,8 @@
     const money = (v) => (v < 0 ? '-$' + -v : '$' + v);
     $('players').innerHTML = st.players.map((p, i) =>
       `<div class="pl c${i % 6}${i === st.turn && st.phase !== 'idle' && st.phase !== 'round_over' ? ' active' : ''}">` +
-      `<div class="name">${esc(p.name)}</div><div class="round">${money(p.round)}</div>` +
-      `<div class="total">BANKED ${money(p.total)}</div></div>`).join('');
+      `<div class="name">${esc(p.name)}</div><div class="total">BANK ${money(p.total)}</div>` +
+      `<div class="round">${money(p.round)}</div></div>`).join('');
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -171,7 +173,8 @@
     if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
     slot.classList.remove('hascam');
     if (!cfg.enabled || NO_CAM || !navigator.mediaDevices) return;
-    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    // portrait stage: ask for 9:16 first, otherwise take the webcam's native frame and let object-fit crop it
+    const size = { width: { ideal: 720 }, height: { ideal: 1280 }, aspectRatio: { ideal: 9 / 16 } };
     try {
       try {
         camStream = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...(cfg.device_id ? { deviceId: { exact: cfg.device_id } } : {}) }, audio: false });

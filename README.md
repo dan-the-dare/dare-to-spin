@@ -1,11 +1,12 @@
-# Wheel of Fortune for video calls
+# Dare to Spin
 
-A Wheel of Fortune game you run on a video call. You control it from a web page; the game board,
-spinning wheel, scores and your camera appear in the call as a **virtual webcam** (via OBS).
+A wheel-and-puzzle game you run on a video call. You control it from a web page; the board, spinning wheel
+and scores are drawn **over your camera** as a **vertical (9:16) virtual webcam** for phone-style video,
+via OBS. All game graphics sit in the top half of the frame, so your face stays visible below.
 
 ```
- Admin page (you) ──► Python server ──► Display page ──► OBS Browser Source ──► OBS Virtual Camera ──► Zoom / Meet / Teams
- /admin               game rules         /display (1280x720)                       (pick it as your camera)
+ Admin page (you) ──► Python server ──► Display page ──► OBS Browser Source ──► OBS Virtual Camera ──► call app
+ /admin               game rules         /display (720x1280)                      (pick it as your camera)
 ```
 
 ## 1. Install (Windows)
@@ -19,19 +20,25 @@ macOS/Linux: `./run.sh`.
 
 ## 2. Send the game into your video call (OBS)
 
-1. In OBS: **Sources → + → Browser**. URL: `http://localhost:8000/display`, Width **1280**, Height **720**.
-   Tick **Control audio via OBS** (so you can route the sound effects).
-2. **Settings → Video**: set Base and Output resolution to **1280x720**.
-3. Click **Start Virtual Camera**.
-4. In Zoom/Meet/Teams choose camera **"OBS Virtual Camera"**.
+First set the canvas to vertical: **Settings → Video**: Base and Output resolution **720x1280**.
 
-### Your own camera on screen
-Pick one:
-- **In OBS (most reliable):** add **Sources → + → Video Capture Device** (your webcam) *above* the browser
-  source, and resize/position it over the camera box at the top right (the box starts at x=900,y=20, 360x203).
-  In the admin page, un-tick *Show my camera on screen* so the game doesn't also try to open the webcam.
-- **In the game page:** tick *Show my camera on screen* in the admin page, click *Detect cameras*, pick yours.
-  The display page opens the webcam itself. (Only one app can use a webcam at a time, so don't also add it in OBS.)
+Then pick ONE way to get your camera behind the graphics:
+
+### Option A - the game page uses your camera (simplest)
+1. In OBS: **Sources → + → Browser**. URL: `http://localhost:8000/display`, Width **720**, Height **1280**.
+   Tick **Control audio via OBS**.
+2. In the admin page, tick *Use my camera as the background*, click *Detect cameras*, and pick your webcam.
+   (The page opens the webcam itself. Only one app can use a webcam at a time, so don't also add it in OBS.)
+
+### Option B - OBS provides the camera (most reliable, lets you crop/position)
+1. In OBS add **Sources → + → Video Capture Device** (your webcam). Right-click → Transform → *Fit to screen*
+   (crop the sides so it fills the portrait frame).
+2. Add **Sources → + → Browser** *above* it. URL: `http://localhost:8000/display?transparent=1`,
+   Width **720**, Height **1280**. Tick **Control audio via OBS**.
+3. In the admin page, un-tick *Use my camera as the background*.
+
+Finally click **Start Virtual Camera** in OBS, and in Zoom/Meet/Teams choose camera **"OBS Virtual Camera"**.
+(Most call apps send portrait video fine on phones; on desktop apps the portrait frame may show with side bars.)
 
 ### Sound effects in the call
 The virtual camera carries **video only**. To let people hear the wheel/dings, either:
@@ -44,7 +51,7 @@ If you open `/display` in a normal browser to test, click the page once to enabl
 
 ## 3. Running a game
 
-1. **Players**: add everyone on the admin page.
+1. **Players**: add everyone on the admin page (up to 6 fit in the top half).
 2. **Puzzles**: paste a list into the Puzzle list box, one per line: `Category | PHRASE | optional hint`
    (a few samples are pre-loaded). Phrases must fit the 12/14/14/12 board. You can also import/export files.
 3. Press **Next puzzle** (or *Play* on a specific one). The first player is up.
@@ -61,5 +68,5 @@ The game state is saved to `data/` so a restart keeps your players and puzzles.
 ## Notes
 - The server listens on `127.0.0.1` only. To use your phone as the remote, run `run.bat --host 0.0.0.0`
   and open `http://<your-pc-ip>:8000/admin`. There is no password, so only do this on a network you trust.
-- Sounds are synthesized in the browser (no audio files), in the spirit of the show but not copies of it.
+- Sounds are synthesized in the browser (no audio files).
 - Tests: `pipenv run pytest`.

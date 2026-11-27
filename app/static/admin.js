@@ -204,7 +204,7 @@
   };
 
   // preview scaling
-  function fitPreview() { const p = $('preview'); p.firstElementChild.style.transform = `scale(${p.clientWidth / 1280})`; }
+  function fitPreview() { const p = $('preview'); p.firstElementChild.style.transform = `scale(${p.clientWidth / 720})`; }
   addEventListener('resize', fitPreview); fitPreview();
 
   connect();
