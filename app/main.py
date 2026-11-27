@@ -23,7 +23,7 @@ DEFAULT_DATA = Path(__file__).resolve().parent.parent / "data"
 ACTIONS = {
     "add_player", "remove_player", "rename_player", "set_score", "set_turn", "reset_scores",
     "spin", "buy_vowel", "guess", "solve_start", "solve_result", "cancel", "pass_turn",
-    "fun_done", "reveal_all", "show_hint", "sfx", "set_settings", "undo",
+    "fun_done", "pause_timer", "resume_timer", "reveal_all", "show_hint", "sfx", "set_settings", "undo",
 }
 NO_CACHE = {"Cache-Control": "no-store"}
 
@@ -107,7 +107,15 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
     async def display_page():
         return FileResponse(STATIC / "display.html", headers=NO_CACHE)
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    class FreshStatic(StaticFiles):
+        """Always revalidate scripts/styles, so the display window never runs a stale copy after an update."""
+
+        async def get_response(self, path, scope):
+            response = await super().get_response(path, scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
+
+    app.mount("/static", FreshStatic(directory=STATIC), name="static")
 
     # --------------------------------------------------------------- API
     @app.get("/api/state")

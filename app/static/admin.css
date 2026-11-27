@@ -26,6 +26,7 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, m
 #timerline.low { color: #ffb347; } #timerline.out { color: #ff6b63; }
 .funbox { margin-top: 8px; padding: 10px; border: 2px solid #c2185b; border-radius: 10px; background: rgba(194,24,91,.15); }
 #funnote { font-weight: 700; margin-bottom: 8px; }
+#todayline { color: var(--mut); font-size: 13px; margin-top: 2px; }
 #hintline { color: var(--mut); margin-top: 2px; min-height: 18px; }
 #answer { margin-top: 8px; font: 700 20px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 2px; color: #7fe3a8; }
 

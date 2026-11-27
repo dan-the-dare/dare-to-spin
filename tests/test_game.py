@@ -299,7 +299,7 @@ def timer(g):
 def test_timer_defaults_to_10_seconds_and_counts_down():
     g = make_game()
     assert g.s["settings"]["turn_timer"] == DT
-    assert timer(g) == {"id": timer(g)["id"], "seconds": DT, "left": float(DT)}
+    assert timer(g) == {"id": timer(g)["id"], "seconds": DT, "left": float(DT), "paused": False}
     g.clock[0] += 4
     assert timer(g)["left"] == DT - 4
     g.clock[0] += 60
@@ -843,3 +843,140 @@ def test_saved_game_on_the_current_wheel_is_left_alone(tmp_path):
     c2 = TestClient(create_app(tmp_path))  # restart in the middle of a spin result
     st = c2.get("/api/state").json()
     assert st["wedge"] == 0 and st["phase"] == "consonant"
+
+
+# ---------------------------------------------------------------- pause / resume the timer
+def test_pause_freezes_the_clock_and_resume_continues_from_the_same_point():
+    g = make_game()
+    g.sync_timer()  # the server does this right after every action
+    g.clock[0] += 5
+    g.pause_timer()
+    assert timer(g)["paused"] is True and timer(g)["left"] == DT - 5
+    g.clock[0] += 500  # a long sidebar
+    assert timer(g)["left"] == DT - 5 and not g.timed_out()
+    g.resume_timer()
+    assert timer(g)["paused"] is False and timer(g)["left"] == DT - 5
+    g.clock[0] += 5
+    assert timer(g)["left"] == DT - 10
+    g.clock[0] += DT
+    assert g.timed_out()
+
+
+def test_nobody_times_out_while_paused_and_a_new_turn_starts_frozen():
+    g = make_game()
+    g.pause_timer()
+    g.pass_turn()  # the game carries on during the sidebar: Bob is up, on a frozen full clock
+    assert g.player["name"] == "Bob" and timer(g)["paused"] is True and timer(g)["left"] == DT
+    g.clock[0] += 999
+    assert not g.timed_out() and timer(g)["left"] == DT
+    g.resume_timer()
+    g.clock[0] += 3
+    assert timer(g)["left"] == DT - 3
+
+
+def test_pause_resume_validation():
+    g = make_game()
+    with pytest.raises(GameError, match="isn't paused"):
+        g.resume_timer()
+    g.pause_timer()
+    with pytest.raises(GameError, match="already paused"):
+        g.pause_timer()
+    g.resume_timer()
+    g.set_settings(turn_timer=0)
+    with pytest.raises(GameError, match="turned off"):
+        g.pause_timer()
+
+
+def test_undo_does_not_change_a_pause_and_turning_the_timer_off_clears_it():
+    g = make_game()
+    g.pass_turn()
+    g.pause_timer()
+    g.undo()  # reverses the pass, but the host's pause stays
+    assert g.player["name"] == "Ann" and timer(g)["paused"] is True
+    g.set_settings(turn_timer=0)
+    g.set_settings(turn_timer=DT)
+    assert g.s["timer_frozen"] is False and timer(g)["paused"] is False
+
+
+def test_pausing_while_the_wheel_spins_does_not_lose_or_gain_time():
+    g = make_game()
+    g.spin(0)
+    g.pause_timer()
+    assert timer(g)["left"] == DT  # frozen at the full time, not the full time plus the spin
+    g.clock[0] += 30  # spin ends during the sidebar
+    g.resume_timer()
+    assert timer(g)["left"] == pytest.approx(DT)
+
+
+def test_pause_over_the_api_and_timer_survives_in_state(client):
+    post(client, type="add_player", name="Ann")
+    post(client, type="new_puzzle")
+    assert post(client, type="resume_timer").status_code == 400
+    assert post(client, type="pause_timer").status_code == 200
+    st = client.get("/api/state").json()
+    assert st["timer_frozen"] is True and st["timer"]["paused"] is True
+    assert post(client, type="resume_timer").status_code == 200
+    assert client.get("/api/state").json()["timer"]["paused"] is False
+
+
+def test_server_tick_never_times_out_a_paused_timer(tmp_path):
+    import asyncio
+    app = create_app(tmp_path)
+    game = app.state.game
+    clock = [9000.0]
+    game.now = lambda: clock[0]
+    c = TestClient(app)
+    for n in ("Ann", "Bob"):
+        post(c, type="add_player", name=n)
+    post(c, type="new_puzzle")
+    post(c, type="pause_timer")
+    clock[0] += 9999
+    assert asyncio.run(app.state.timer_tick()) is False
+    post(c, type="resume_timer")
+    clock[0] += DT + 1
+    assert asyncio.run(app.state.timer_tick()) is True
+
+
+# ---------------------------------------------------------------- puzzles done today
+def test_puzzles_done_today_counts_solved_and_revealed_puzzles():
+    import datetime as _dt
+    g = make_game()
+    g.clock[0] = _dt.datetime(2026, 11, 27, 12, 0).timestamp()
+    assert g.public_state()["puzzles_today"] == 0
+    g.solve_start(); g.solve_result(False)   # a wrong answer is not a finished puzzle
+    assert g.public_state()["puzzles_today"] == 0
+    g.solve_start(); g.solve_result(True)
+    assert g.public_state()["puzzles_today"] == 1
+    g.new_puzzle({"id": "y", "category": "", "phrase": "TEST"})
+    g.reveal_all()
+    assert g.public_state()["puzzles_today"] == 2
+    g.new_puzzle({"id": "z", "category": "", "phrase": "MORE"})  # started but not finished: not counted
+    assert g.public_state()["puzzles_today"] == 2
+
+
+def test_puzzles_today_resets_the_next_day_and_undo_takes_one_back():
+    import datetime as _dt
+    g = make_game()
+    g.clock[0] = _dt.datetime(2026, 11, 27, 23, 50).timestamp()
+    g.solve_start(); g.solve_result(True)
+    assert g.public_state()["puzzles_today"] == 1
+    g.clock[0] = _dt.datetime(2026, 11, 28, 0, 10).timestamp()  # after midnight
+    assert g.public_state()["puzzles_today"] == 0
+    g.new_puzzle({"id": "y", "category": "", "phrase": "TEST"})
+    g.solve_start(); g.solve_result(True)
+    assert g.public_state()["puzzles_today"] == 1
+    g.undo()
+    assert g.public_state()["puzzles_today"] == 0
+
+
+def test_puzzles_today_survives_a_restart(tmp_path):
+    c1 = TestClient(create_app(tmp_path))
+    post(c1, type="add_player", name="Ann")
+    post(c1, type="new_puzzle")
+    post(c1, type="reveal_all")
+    assert c1.get("/api/state").json()["puzzles_today"] == 1
+    assert TestClient(create_app(tmp_path)).get("/api/state").json()["puzzles_today"] == 1
+
+
+def test_static_files_are_always_revalidated(client):
+    assert client.get("/static/display.js").headers["cache-control"] == "no-cache"

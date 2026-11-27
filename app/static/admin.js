@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const VOWELS = 'AEIOU';
-  let S = null, spinUntil = 0, spinTimer = null, timerEnd = null, timerSecs = 0, timerPaused = false;
+  let S = null, spinUntil = 0, spinTimer = null, timerEnd = null, timerSecs = 0, timerPaused = false, timerFrozen = false, frozenLeft = null;
 
   // ---------- api
   let toastTimer;
@@ -46,6 +46,9 @@
     $('b-fundone').disabled = spinning;
     $('b-cancel').disabled = !(s.phase === 'vowel' || s.phase === 'solving');
     $('b-pass').disabled = !live;
+    $('todayline').textContent = `Puzzles done today: ${s.puzzles_today}`;
+    $('b-pausetimer').textContent = s.timer_frozen ? '▶ Resume timer' : '⏸ Pause timer';
+    $('b-pausetimer').disabled = !s.settings.turn_timer;
     $('b-undo').disabled = !s.can_undo;
     // in Spanglish the hint line also says which language the puzzle is in, so it is worth showing even with no hint text
     $('b-showhint').disabled = !s.puzzle_id || (!s.full_hint && s.settings.language !== 'spanglish');
@@ -104,6 +107,8 @@
       timerEnd = m.timer ? Date.now() + m.timer.left * 1000 : null;
       timerSecs = m.timer ? m.timer.seconds : 0;
       timerPaused = !!m.timer_paused;
+      timerFrozen = !!m.timer_frozen;
+      frozenLeft = m.timer ? m.timer.left : null;
       clearTimeout(spinTimer);
       if (m.spin_left > 0) spinTimer = setTimeout(render, m.spin_left * 1000 + 50);
       render();
@@ -118,6 +123,7 @@
   $('b-right').onclick = () => act('solve_result', { correct: true });
   $('b-wrong').onclick = () => act('solve_result', { correct: false });
   $('b-fundone').onclick = () => act('fun_done');
+  $('b-pausetimer').onclick = () => act(S.timer_frozen ? 'resume_timer' : 'pause_timer');
   $('b-cancel').onclick = () => act('cancel');
   $('b-pass').onclick = () => act('pass_turn');
   $('b-undo').onclick = () => act('undo');
@@ -204,6 +210,11 @@
   // countdown readout next to the status (the display page shows the bar and plays the chime)
   setInterval(() => {
     const el = $('timerline');
+    if (timerFrozen) {
+      el.textContent = frozenLeft === null ? '⏸ Timer paused (sidebar)' : `⏸ Timer paused - ${Math.ceil(Math.min(frozenLeft, timerSecs))}s left`;
+      el.className = 'low';
+      return;
+    }
     if (timerEnd === null) { el.textContent = timerPaused ? '⏱ Timer paused - nobody has acted. Do anything to resume.' : ''; el.className = timerPaused ? 'low' : ''; return; }
     const left = (timerEnd - Date.now()) / 1000;
     if (left <= 0) { el.textContent = "⏱ Time's up"; el.className = 'out'; return; }

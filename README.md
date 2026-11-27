@@ -83,6 +83,14 @@ starts 2 seconds later (no money is
 lost, and a pending vowel purchase isn't charged). *Undo* reverses an automatic pass. If a whole round of turns
 passes with nobody acting, the timer pauses so a host who stepped away isn't nagged; any action resumes it.
 Change the length (0 = off) under *Language, sound & timer* in the admin page.
+For a sidebar, press **⏸ Pause timer** in the Turn card (it becomes **▶ Resume timer**). The countdown freezes
+on the display (grey bar with ⏸), nobody times out, and any turns that start meanwhile stay frozen at full time.
+Resuming continues from exactly where it stopped. The display's top-right corner shows how many puzzles have been
+finished today (solved or revealed; it resets at midnight, and Undo takes one back).
+
+**Is the robot working?** Pick *Test robot (taps a tile)* in the sound test menu and press *Play on display*: the
+robot walks on, pokes a tile and leaves, without changing the game. Keep the display window uncovered (a covered
+window can stop animations; the game now keeps going anyway, but the picture won't update).
 
 **The robot:** a small, clumsy robot walks on and taps each correct letter to reveal it (in whatever order it
 feels like). It sometimes taps the wrong tile first, trips, or drops a bolt. About 1 appearance in 20 it wears a

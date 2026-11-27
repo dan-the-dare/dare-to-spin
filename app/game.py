@@ -5,6 +5,7 @@ import copy
 import random
 import time
 import unicodedata
+from datetime import datetime
 
 from . import i18n
 
@@ -162,6 +163,9 @@ def fresh_state() -> dict:
         "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
         "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
         "timer_hold_until": 0.0,  # after a timeout, the next player's clock starts no earlier than this
+        "timer_frozen": False,  # the host paused the timer (a sidebar): nothing times out until they resume
+        "timer_frozen_left": None,  # seconds that were left when it was paused
+        "today": {"date": "", "n": 0},  # puzzles finished on `date` (the computer's local date)
         "timer_start": None,  # server time the current turn timer started (None = no timer running)
         "message": i18n.t("start", "en"),
         "msg": [["start", {}]],  # the message as (key, args) parts, so it can be re-rendered when the language changes
@@ -219,6 +223,20 @@ class Game:
     @property
     def player(self) -> dict:
         return self.s["players"][self.s["turn"]]
+
+    def _today(self) -> str:
+        return datetime.fromtimestamp(self.now()).strftime("%Y-%m-%d")
+
+    def _count_done(self):
+        """A puzzle just finished (solved or revealed): add it to today's tally."""
+        d = self.s["today"]
+        if d.get("date") != self._today():
+            d["date"], d["n"] = self._today(), 0
+        d["n"] += 1
+
+    def puzzles_today(self) -> int:
+        d = self.s["today"]
+        return d["n"] if d.get("date") == self._today() else 0
 
     def _next_player(self):
         self.s["turn"] = (self.s["turn"] + 1) % len(self.s["players"])
@@ -325,6 +343,7 @@ class Game:
         self._snap()
         self.s["revealed_all"] = True
         self.s["phase"] = "round_over"
+        self._count_done()
         self._say("revealed")
         self._event("reveal_all")
 
@@ -475,6 +494,7 @@ class Game:
             self.player["total"] += gained
             s["revealed_all"] = True
             s["phase"] = "round_over"
+            self._count_done()
             self._say("solved", name=name, gained=gained)
             self._event("solve")
         else:
@@ -531,6 +551,8 @@ class Game:
                 st["turn_timer"] = max(0, min(MAX_TURN_SECONDS, int(turn_timer)))
             except (TypeError, ValueError):
                 raise GameError("Turn timer must be a number of seconds (0 turns it off)")
+            if st["turn_timer"] == 0:
+                self.s["timer_frozen"], self.s["timer_frozen_left"] = False, None
         if volume is not None:
             st["volume"] = max(0.0, min(1.0, float(volume)))
         if muted is not None:
@@ -540,7 +562,8 @@ class Game:
         if not self._undo:
             raise GameError("Nothing to undo")
         prev = self._undo.pop()
-        keep = {k: self.s[k] for k in ("settings", "wedges", "events", "seq", "spin_seq", "spin", "spin_ends_at")}
+        keep = {k: self.s[k] for k in ("settings", "wedges", "events", "seq", "spin_seq", "spin", "spin_ends_at",
+                                        "timer_frozen", "timer_frozen_left")}
         self.s = prev
         self.s.update(keep)
         self.s["spin_ends_at"] = 0.0
@@ -606,6 +629,8 @@ class Game:
         self._timer_sig = sig
         if secs > 0 and s["phase"] in WAIT_PHASES and not self.timer_paused():
             s["timer_start"] = max(self.now(), s["spin_ends_at"], s["timer_hold_until"])
+            if s["timer_frozen"]:
+                s["timer_frozen_left"] = float(secs)  # a new turn begins while paused: frozen at full time
         else:
             s["timer_start"] = None
 
@@ -617,8 +642,35 @@ class Game:
         s = self.s
         return s["settings"]["turn_timer"] > 0 and s["phase"] in WAIT_PHASES and s["idle_timeouts"] >= self._idle_limit()
 
+    def pause_timer(self):
+        """Host sidebar: freeze the turn timer. New turns also start frozen, until the host resumes."""
+        s = self.s
+        secs = s["settings"]["turn_timer"]
+        if secs <= 0:
+            raise GameError("The turn timer is turned off")
+        if s["timer_frozen"]:
+            raise GameError("The timer is already paused")
+        self.sync_timer()
+        start = s["timer_start"]
+        s["timer_frozen_left"] = float(min(secs, max(0.0, start + secs - self.now()))) if start is not None else float(secs)
+        s["timer_frozen"] = True
+
+    def resume_timer(self):
+        """Carry on from exactly where the timer was paused."""
+        s = self.s
+        if not s["timer_frozen"]:
+            raise GameError("The timer isn't paused")
+        self.sync_timer()
+        secs = s["settings"]["turn_timer"]
+        left = s["timer_frozen_left"] if s["timer_frozen_left"] is not None else float(secs)
+        s["timer_frozen"], s["timer_frozen_left"] = False, None
+        if s["timer_start"] is not None:
+            s["timer_start"] = max(self.now() + left - secs, s["spin_ends_at"], s["timer_hold_until"])
+
     def timed_out(self) -> bool:
         self.sync_timer()
+        if self.s["timer_frozen"]:
+            return False
         start = self.s["timer_start"]
         return start is not None and self.now() >= start + self.s["settings"]["turn_timer"]
 
@@ -647,7 +699,10 @@ class Game:
         if start is None:
             return None
         secs = self.s["settings"]["turn_timer"]
-        return {"id": int(start * 1000), "seconds": secs, "left": round(max(0.0, start + secs - self.now()), 2)}
+        if self.s["timer_frozen"]:
+            left = self.s["timer_frozen_left"] if self.s["timer_frozen_left"] is not None else float(secs)
+            return {"id": int(start * 1000), "seconds": secs, "left": round(left, 2), "paused": True}
+        return {"id": int(start * 1000), "seconds": secs, "left": round(max(0.0, start + secs - self.now()), 2), "paused": False}
 
     # ----------------------------------------------------------- views
     def _board(self) -> list:
@@ -693,6 +748,8 @@ class Game:
             "free": s["free"],
             "choices": self.choices(),
             "fun": self._fun_view(),
+            "timer_frozen": s["timer_frozen"],
+            "puzzles_today": self.puzzles_today(),
         }
 
     def _fun_view(self):

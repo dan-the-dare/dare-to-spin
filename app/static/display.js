@@ -15,7 +15,7 @@
 
   // ---------- language (en | es | spanglish). The server sends game text already translated; these are the page's own words.
   const UI = {
-    bank: ['BANK', 'BANCO'], spinning: ['SPINNING...', 'GIRANDO...'], time: ['TIME!', '¡TIEMPO!'],
+    today: ['PUZZLES TODAY', 'ACERTIJOS HOY'], bank: ['BANK', 'BANCO'], spinning: ['SPINNING...', 'GIRANDO...'], time: ['TIME!', '¡TIEMPO!'],
     gate: ['Click anywhere to enable sound', 'Haz clic para activar el sonido'],
   };
   let LANG = 'en';
@@ -106,7 +106,9 @@
   }
 
   const easeOut = (x) => 1 - Math.pow(1 - x, 4);
-  function frame(now) {
+  let lastFrame = 0;
+  function tick(now) {
+    lastFrame = performance.now();
     if (anim) {
       const p = Math.min(1, (now - anim.t0) / anim.dur);
       rot = anim.from + (anim.to - anim.from) * easeOut(p);
@@ -116,8 +118,10 @@
     }
     drawWheel(now);
     tickTimer(now);
-    requestAnimationFrame(frame);
   }
+  function frame(now) { tick(now); requestAnimationFrame(frame); }
+  // A covered/hidden window can stop animation frames. Keep the game moving anyway (wheel result, timer, reveals).
+  setInterval(() => { if (performance.now() - lastFrame > 400) tick(performance.now()); }, 200);
 
   function startSpin(spin, done) {
     const n = wedges.length, w = TAU / n;
@@ -175,11 +179,19 @@
   // ---------- robot letter reveals
   const queue = [];
   let running = false;
+  function bonk(el) { el.classList.add('bonk'); setTimeout(() => el.classList.remove('bonk'), 450); }
   function reveal(f) {
+    if (f.demo) return bonk(f.el);                 // "Test robot" button: just poke the tile
     if (!f.el.isConnected || f.el.textContent) return;
     f.el.textContent = f.c; f.el.classList.add('flip'); SFX.ding();
   }
   const allTiles = () => cells.flat().filter((e) => e.dataset.s !== 'off');
+  function robotDemo() {                           // admin "Test robot": no game effect
+    const tiles = allTiles().length ? allTiles() : cells.flat();
+    if (!tiles.length) return;
+    queue.push({ el: tiles[Math.floor(Math.random() * tiles.length)], demo: true });
+    runQueue();
+  }
   async function runQueue() {
     if (running) return;
     running = true;
@@ -188,8 +200,11 @@
         while (queue.length) {
           const f = queue.shift();
           if (!f.el.isConnected) continue;
-          try { await Robot.tap(f.el, () => reveal(f), allTiles()); }
-          catch (e) { console.warn('robot failed', e); reveal(f); }   // never leave a tile hidden
+          try {
+            // never let a stuck robot block the board: after 10s just reveal the tile
+            await Promise.race([Robot.tap(f.el, () => reveal(f), allTiles()),
+              new Promise((_, no) => setTimeout(() => no(new Error('robot timed out')), 10000))]);
+          } catch (e) { console.warn('robot failed', e); Robot.reset(); reveal(f); }   // never leave a tile hidden
         }
         try { await Robot.leave(); } catch (e) { console.warn('robot leave failed', e); }
       } while (queue.length);
@@ -205,6 +220,13 @@
       `<div class="pl c${i % 6}${i === st.turn && st.phase !== 'idle' && st.phase !== 'round_over' ? ' active' : ''}">` +
       `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">${tr('bank', ' / ')} ${money(p.total)}</div></div>` +
       `<div class="round">${money(p.round)}</div></div>`).join('');
+  }
+
+  // ---------- puzzles finished today
+  const todayEl = $('today');
+  function renderToday(st) {
+    todayEl.querySelector('.tl').textContent = tr('today', '\n');
+    todayEl.querySelector('.tn').textContent = st.puzzles_today || 0;
   }
 
   // ---------- fun space card (karaoke / donation / recess / truth): stays up until the host continues
@@ -264,15 +286,18 @@
     const t = st.timer;
     if (!t) { T = null; return; }
     if (!T || T.id !== t.id) T = { id: t.id, seconds: t.seconds };
+    T.paused = !!t.paused;
+    T.frozenLeft = t.left;
     T.deadline = performance.now() + t.left * 1000;
   }
   function tickTimer(now) {
     if (!T) { if (timerShown !== 'off') { timerEl.className = ''; timerShown = 'off'; } return; }
-    const left = (T.deadline - now) / 1000;
-    const out = left <= 0;
+    const left = T.paused ? T.frozenLeft : (T.deadline - now) / 1000;
+    const out = !T.paused && left <= 0;
     const frac = Math.max(0, Math.min(1, left / T.seconds));
-    const txt = out ? tr('time', ' / ') : String(Math.ceil(Math.min(left, T.seconds)));
-    const cls = 'on' + (out ? ' out' : frac <= 0.3 ? ' low' : frac <= 0.6 ? ' mid' : '');
+    const secs = String(Math.ceil(Math.min(left, T.seconds)));
+    const txt = out ? tr('time', ' / ') : T.paused ? '\u23F8 ' + secs : secs;
+    const cls = 'on' + (T.paused ? ' paused' : out ? ' out' : frac <= 0.3 ? ' low' : frac <= 0.6 ? ' mid' : '');
     if (timerEl.className !== cls) timerEl.className = cls;
     if (txt !== timerTxt.textContent) timerTxt.textContent = txt;
     timerFill.style.width = frac * 100 + '%';
@@ -293,10 +318,11 @@
     seenSeq = st.events.length ? st.events[st.events.length - 1].seq : (seenSeq || 0);
     const fast = events.some((e) => e.type === 'solve' || e.type === 'reveal_all');
     events.forEach((e) => {
-      if (e.type === 'sfx') SFX.play(e.name);
+      if (e.type === 'sfx') { if (e.name === 'robot') robotDemo(); else SFX.play(e.name); }
       else if (SOUND[e.type]) SFX.play(SOUND[e.type]);
     });
     renderFun(st);
+    renderToday(st);
     renderPlayers(st);
     renderLetters(st);
     renderChoices(st, false);

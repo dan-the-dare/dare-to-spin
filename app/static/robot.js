@@ -67,9 +67,21 @@ const Robot = (() => {
   const lerp = (a, b, p) => a + (b - a) * p;
   const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  // Animation frames can stop when the window is covered or hidden, so a timer drives the tween too
+  // (whichever fires first runs the next step). The robot then still finishes instead of hanging.
   const tween = (ms, fn) => new Promise((res) => {
     const t0 = performance.now();
-    (function f(now) { const p = Math.min(1, (now - t0) / ms); fn(ease(p)); p < 1 ? requestAnimationFrame(f) : res(); })(t0);
+    let id = 0;
+    const step = () => {
+      const p = Math.min(1, (performance.now() - t0) / ms);
+      fn(ease(p));
+      if (p >= 1) { id = -1; res(); return; }
+      const mine = ++id;
+      const run = () => { if (id === mine) step(); };
+      requestAnimationFrame(run);
+      setTimeout(run, 120);
+    };
+    step();
   });
 
   function rect(e) {      // element box in 720x768 stage coordinates (works while the stage is scaled)
@@ -192,5 +204,11 @@ const Robot = (() => {
     active = false;
   }
 
-  return { tap, leave };
+  function reset() {                // emergency: hide the robot and forget its state
+    active = false;
+    el.style.display = 'none';
+    svg.classList.remove('walking', 'trip');
+  }
+
+  return { tap, leave, reset };
 })();
