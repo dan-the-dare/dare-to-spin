@@ -20,11 +20,12 @@ MAX_TURN_SECONDS = 300
 WAIT_PHASES = ("turn", "consonant", "vowel")  # phases where the host is waiting on the current player
 # "fun" wedges: the host does something (sing, donate, take a break, share a fact), then continues by hand
 FUN_KINDS = ("karaoke", "donation", "recess", "truth")
+RECESS_SECONDS = 120  # the recess break; the host continues by hand even after it runs out
 FUN_ICONS = {"karaoke": "\U0001F3A4", "donation": "\U0001F49D", "recess": "\U0001F3B6", "truth": "\U0001F4A1"}
 FUN_HOST_NOTES = {  # shown to the host on the admin page
     "karaoke": "Sing a song for 30 seconds.",
     "donation": "Make the $5 donation to charity.",
-    "recess": "5-minute break - play some music.",
+    "recess": "2-minute break - play some music. The timer is on screen; continue when it ends.",
     "truth": "Tell a true fact about yourself.",
 }
 ROW_WIDTHS = [12, 14, 14, 12]
@@ -159,6 +160,7 @@ def fresh_state() -> dict:
         "spin_ends_at": 0.0,
         "events": [],
         "seq": 0,
+        "recess_start": None,  # when the recess countdown began
         "fun": None,  # which fun space the wheel landed on (only meaningful while phase == "fun")
         "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
         "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
@@ -387,6 +389,7 @@ class Game:
         elif w["type"] in FUN_KINDS:
             s["phase"] = "fun"  # waits for the host: nothing else can happen until they continue
             s["fun"] = w["type"]
+            s["recess_start"] = self.now() if w["type"] == "recess" else None
             self._say("fun_" + w["type"], name=name)
             self._event("fun", kind=w["type"])
         elif w["type"] == "bankrupt":
@@ -758,7 +761,12 @@ class Game:
         if s["phase"] != "fun" or s["fun"] not in FUN_KINDS:
             return None
         kind, lang = s["fun"], self.lang
+        countdown = None
+        if kind == "recess" and s.get("recess_start") is not None:
+            countdown = {"id": int(s["recess_start"] * 1000), "seconds": RECESS_SECONDS,
+                         "left": round(max(0.0, s["recess_start"] + RECESS_SECONDS - self.now()), 2)}
         return {
+            "countdown": countdown,
             "kind": kind,
             "icon": FUN_ICONS[kind],
             "who": i18n.t("card_landed", lang, name=self.player["name"].upper()),

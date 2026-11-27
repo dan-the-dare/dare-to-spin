@@ -47,7 +47,7 @@ TEXT = {
     "card_donation": ("DONATION!", "¡DONACIÓN!"),
     "card_donation_sub": ("The host donates $5 to charity", "El anfitrión dona $5 a una causa benéfica"),
     "card_recess": ("RECESS!", "¡RECREO!"),
-    "card_recess_sub": ("5-minute break - music time", "Descanso de 5 minutos - ¡a poner música!"),
+    "card_recess_sub": ("2-minute break - music time", "Descanso de 2 minutos - ¡a poner música!"),
     "card_truth": ("TRUTH!", "¡VERDAD!"),
     "card_truth_sub": ("A true fact about the host", "Un dato real sobre el anfitrión"),
     "c_fun": ("WAITING FOR THE HOST", "ESPERANDO AL ANFITRIÓN"),

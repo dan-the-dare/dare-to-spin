@@ -154,9 +154,11 @@
   }
 
   function updateBoard(st, fast) {
-    if (st.puzzle_id !== curPuzzle) {
+    // a new round always rebuilds the board, even if the host replays the very same puzzle
+    const key = st.round + ':' + st.puzzle_id;
+    if (key !== curPuzzle) {
       const first = curPuzzle === undefined;
-      curPuzzle = st.puzzle_id;
+      curPuzzle = key;
       buildBoard(st.board, !first && st.puzzle_id);
       return;
     }
@@ -230,7 +232,15 @@
   }
 
   // ---------- fun space card (karaoke / donation / recess / truth): stays up until the host continues
-  const funEl = $('fun');
+  const funEl = $('fun'), fcEl = funEl.querySelector('.fc');
+  let FC = null;                                // recess countdown (the host still has to continue by hand)
+  function tickRecess(now) {
+    if (!FC) return;
+    const left = Math.max(0, Math.ceil((FC.deadline - now) / 1000));
+    const txt = left === 0 ? tr('time', ' / ') : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    if (fcEl.textContent !== txt) fcEl.textContent = txt;
+    fcEl.classList.toggle('out', left === 0);
+  }
   function renderFun(st) {
     const f = st.fun;
     funEl.classList.toggle('on', !!f);
@@ -239,6 +249,10 @@
     funEl.querySelector('.fi').textContent = f.icon;
     funEl.querySelector('.ft').textContent = f.title;
     funEl.querySelector('.fs').textContent = f.sub;
+    if (f.countdown) {
+      if (!FC || FC.id !== f.countdown.id) FC = { id: f.countdown.id };
+      FC.deadline = performance.now() + f.countdown.left * 1000;
+    } else { FC = null; fcEl.textContent = ''; }
   }
 
   // ---------- available letters (always visible)
@@ -291,6 +305,7 @@
     T.deadline = performance.now() + t.left * 1000;
   }
   function tickTimer(now) {
+    tickRecess(now);
     if (!T) { if (timerShown !== 'off') { timerEl.className = ''; timerShown = 'off'; } return; }
     const left = T.paused ? T.frozenLeft : (T.deadline - now) / 1000;
     const out = !T.paused && left <= 0;

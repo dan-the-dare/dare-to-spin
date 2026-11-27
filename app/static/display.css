@@ -49,6 +49,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #fun .fi { font-size: 70px; line-height: 1.15; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
 #fun .ft { font: 900 56px/1.02 Impact, "Arial Black", sans-serif; letter-spacing: 3px; color: #ffe27a; text-shadow: 0 4px 0 #7a4a00, 0 0 18px rgba(255,200,0,.5); }
 #fun .fs { margin-top: 6px; font: bold 26px/1.15 Arial, sans-serif; color: #fff; text-shadow: 0 2px 0 #000; }
+#fun .fc { margin-top: 8px; font: 900 64px/1 Impact, "Arial Black", sans-serif; color: #7CFFB2; text-shadow: 0 3px 0 #0b4a2a; }
+#fun .fc.out { color: #ff5a52; text-shadow: 0 3px 0 #5a0d0a; animation: tpulse .5s ease-in-out infinite alternate; }
 #stage.bi #fun .ft { font-size: 40px; }
 #stage.bi #fun .fs { font-size: 21px; }
 

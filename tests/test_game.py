@@ -980,3 +980,33 @@ def test_puzzles_today_survives_a_restart(tmp_path):
 
 def test_static_files_are_always_revalidated(client):
     assert client.get("/static/display.js").headers["cache-control"] == "no-cache"
+
+
+def test_new_puzzle_makes_every_letter_available_again():
+    g = make_game()
+    spin(g, 0)
+    g.guess("L")
+    spin(g, 0)
+    g.guess("Z")
+    assert g.public_state()["used"] == ["L", "Z"]
+    g.solve_start(); g.solve_result(True)
+    assert g.public_state()["used"] == ["L", "Z"]  # still shown struck out until the next puzzle
+    g.new_puzzle({"id": "n", "category": "", "phrase": "NEW ONE"})
+    assert g.s["used"] == [] and g.public_state()["used"] == []
+    spin(g, 0)
+    g.guess("L")  # a letter used in the last puzzle can be called again
+    assert g.public_state()["used"] == ["L"]
+
+
+def test_replaying_the_same_puzzle_starts_a_fresh_round_with_a_hidden_board():
+    g = make_game()
+    puzzle = {"id": "same", "category": "Phrase", "phrase": "HELLO WORLD"}
+    g.new_puzzle(puzzle)
+    r1 = g.public_state()["round"]
+    spin(g, 0); g.guess("L")
+    g.reveal_all()
+    assert all(c["s"] != "hidden" for row in g.public_state()["board"] for c in row)
+    g.new_puzzle(puzzle)
+    pub = g.public_state()
+    assert pub["round"] == r1 + 1 and pub["puzzle_id"] == "same"  # the display keys off round, not just the id
+    assert pub["used"] == [] and all(c["c"] == "" for row in pub["board"] for c in row)
