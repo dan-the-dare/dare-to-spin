@@ -59,4 +59,7 @@ The game state is saved to `data/` so a restart keeps your players and puzzles.
 - The server listens on `127.0.0.1` only. To use your phone as the remote, run `run.bat --host 0.0.0.0`
   and open `http://<your-pc-ip>:8000/admin`. There is no password, so only do this on a network you trust.
 - Sounds are synthesized in the browser (no audio files).
+- **Game log** (for debugging): every action, rejected action, error, puzzle-list change and client connection is
+  written as one JSON line to `data/logs/game.log` (UTC timestamps, rotates at 2 MB, keeps 5 old files), each with a
+  snapshot of the game state. View the latest lines via the *game log* link in the admin page.
 - Tests: `pipenv run pytest`.

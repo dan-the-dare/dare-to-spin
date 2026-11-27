@@ -226,3 +226,57 @@ def test_store_pick_order_and_exhaustion(tmp_path):
         s.mark_used(s.pick()["id"])
     with pytest.raises(ValueError):
         s.pick()
+
+
+# ---------------------------------------------------------------- logging
+def read_log(tmp_path):
+    import json as _json
+    return [_json.loads(line) for line in (tmp_path / "logs" / "game.log").read_text(encoding="utf-8").splitlines()]
+
+
+def test_actions_and_rejections_are_logged_with_state(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    post(c, type="add_player", name="Ann")
+    post(c, type="new_puzzle")
+    post(c, type="guess", letter="A")  # rejected: must spin first
+    post(c, type="spin", index=0)
+    recs = read_log(tmp_path)
+    assert recs[0]["event"] == "startup"
+    actions = [r for r in recs if r["event"] == "action"]
+    assert [a["type"] for a in actions] == ["add_player", "new_puzzle", "spin"]
+    rejected = [r for r in recs if r["event"] == "action_rejected"]
+    assert len(rejected) == 1 and rejected[0]["args"] == {"letter": "A"} and "Spin" in rejected[0]["error"]
+    spin_rec = actions[-1]
+    assert spin_rec["state"]["phase"] == "consonant" and spin_rec["state"]["spin"]["index"] == 0
+    assert spin_rec["state"]["puzzle"]["phrase"] and spin_rec["ts"].endswith("+00:00")
+
+
+def test_websocket_connections_and_puzzle_changes_are_logged(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    with c.websocket_connect("/ws?role=admin"):
+        pass
+    c.post("/api/puzzles/bulk", json={"text": "Phrase | LOOK BEFORE YOU LEAP"})
+    events = [r["event"] for r in read_log(tmp_path)]
+    assert "client_connected" in events and "client_disconnected" in events and "puzzles_bulk_add" in events
+
+
+def test_unexpected_error_is_logged_and_returns_500(tmp_path):
+    app = create_app(tmp_path)
+    c = TestClient(app, raise_server_exceptions=False)
+    app.state.game.add_player = lambda **kw: 1 / 0
+    r = post(c, type="add_player", name="x")
+    assert r.status_code == 500
+    rec = [x for x in read_log(tmp_path) if x["event"] == "action_error"][0]
+    assert "ZeroDivisionError" in rec["traceback"]
+
+
+def test_log_endpoint_and_logging_failure_is_harmless(tmp_path, monkeypatch):
+    c = TestClient(create_app(tmp_path))
+    post(c, type="add_player", name="Ann")
+    text = c.get("/api/log?lines=10").text
+    assert '"event": "action"' in text
+    import app.gamelog as gl
+    def boom(*a, **k):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(gl, "json", type("J", (), {"dumps": staticmethod(boom)}))  # only the logger's json
+    assert post(c, type="add_player", name="Bob").status_code == 200

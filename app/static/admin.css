@@ -44,3 +44,4 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, m
 #toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: var(--bad); padding: 8px 16px; border-radius: 8px;
   font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5; max-width: 90vw; }
 #toast.show { opacity: 1; }
+.loglink { color: var(--mut); font-size: 12px; margin-right: 8px; }

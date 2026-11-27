@@ -7,9 +7,10 @@ import os
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import gamelog
 from .game import Game, GameError
 from .store import Store
 
@@ -28,6 +29,8 @@ NO_CACHE = {"Cache-Control": "no-store"}
 def create_app(data_dir: Path | str | None = None) -> FastAPI:
     store = Store(Path(data_dir or os.environ.get("WOF_DATA_DIR") or DEFAULT_DATA))
     game = Game(store.load_game())
+    log_path = gamelog.setup(store.dir)
+    gamelog.log("startup", puzzles=len(store.puzzles), resumed=bool(store.load_game()), state=gamelog.snapshot(game))
     clients: list[tuple[WebSocket, str]] = []
     app = FastAPI(title="Dare to Spin")
     app.state.game, app.state.store = game, store
@@ -49,6 +52,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
     async def ws_endpoint(ws: WebSocket, role: str = "display"):
         await ws.accept()
         clients.append((ws, "admin" if role == "admin" else "display"))
+        gamelog.log("client_connected", role=role, clients=len(clients))
         try:
             await ws.send_text(json.dumps(view(role)))
             while True:
@@ -57,6 +61,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
             pass
         finally:
             clients[:] = [c for c in clients if c[0] is not ws]
+            gamelog.log("client_disconnected", role=role, clients=len(clients))
 
     # ------------------------------------------------------------- pages
     @app.get("/")
@@ -81,6 +86,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
     @app.post("/api/action")
     async def action(body: dict = Body(...)):
         kind = body.pop("type", None)
+        args = dict(body)
         try:
             if kind == "new_puzzle":
                 puzzle = store.pick(body.get("id"), bool(body.get("random")))
@@ -90,16 +96,21 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
                 getattr(game, kind)(**body)
             else:
                 raise GameError(f"Unknown action '{kind}'")
-        except (GameError, ValueError) as e:
-            return JSONResponse({"error": str(e)}, status_code=400)
-        except TypeError as e:
-            return JSONResponse({"error": f"Bad arguments: {e}"}, status_code=400)
+        except (GameError, ValueError, TypeError) as e:
+            msg = f"Bad arguments: {e}" if isinstance(e, TypeError) else str(e)
+            gamelog.log("action_rejected", type=kind, args=args, error=msg, state=gamelog.snapshot(game))
+            return JSONResponse({"error": msg}, status_code=400)
+        except Exception as e:
+            gamelog.logger_exception(kind, args, e, gamelog.snapshot(game))
+            return JSONResponse({"error": "Internal error - see the game log"}, status_code=500)
+        gamelog.log("action", type=kind, args=args, state=gamelog.snapshot(game))
         await broadcast()
         return {"ok": True}
 
     @app.post("/api/puzzles/bulk")
     async def puzzles_bulk(body: dict = Body(...)):
         added, errors = store.bulk_add(str(body.get("text", "")))
+        gamelog.log("puzzles_bulk_add", added=added, errors=len(errors), total=len(store.puzzles))
         await broadcast()
         return {"added": added, "errors": errors}
 
@@ -108,7 +119,9 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
         try:
             p = store.update(pid, **body)
         except ValueError as e:
+            gamelog.log("puzzle_update_rejected", id=pid, fields=body, error=str(e))
             raise HTTPException(400, str(e))
+        gamelog.log("puzzle_update", id=pid, fields=body)
         await broadcast()
         return p
 
@@ -118,20 +131,27 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
             store.delete(pid)
         except ValueError as e:
             raise HTTPException(404, str(e))
+        gamelog.log("puzzle_delete", id=pid)
         await broadcast()
         return {"ok": True}
 
     @app.post("/api/puzzles/reset_used")
     async def puzzles_reset():
         store.reset_used()
+        gamelog.log("puzzles_reset_used")
         await broadcast()
         return {"ok": True}
 
     @app.post("/api/puzzles/delete_all")
     async def puzzles_delete_all():
         store.delete_all()
+        gamelog.log("puzzles_delete_all")
         await broadcast()
         return {"ok": True}
+
+    @app.get("/api/log")
+    async def get_log(lines: int = 300):
+        return PlainTextResponse(gamelog.tail(log_path, max(1, min(lines, 5000))), headers=NO_CACHE)
 
     @app.get("/api/puzzles/export")
     async def puzzles_export():
