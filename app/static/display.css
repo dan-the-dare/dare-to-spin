@@ -67,8 +67,3 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #gate { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: rgba(0,0,0,.6); color: #fff; font: bold 32px Arial, sans-serif; }
 #gate.hide { display: none; }
-
-/* ?transparent=1: no background, so OBS can show its own camera behind the graphics */
-.transparent, .transparent body { background: transparent; }
-.transparent #stage { background: none; }
-.transparent #camslot { display: none; }

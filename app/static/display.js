@@ -1,13 +1,11 @@
 (() => {
   const q = new URLSearchParams(location.search);
-  const TRANSPARENT = q.get('transparent') === '1';   // for OBS: graphics only, camera comes from OBS
-  const NO_CAM = q.get('cam') === '0' || TRANSPARENT;
-  if (TRANSPARENT) document.documentElement.classList.add('transparent');
+  const NO_CAM = q.get('cam') === '0';
   const FORCE_MUTE = q.get('mute') === '1';
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
 
-  // ---------- scale 720x1280 portrait stage to the window (OBS at 720x1280 => 1:1)
+  // ---------- scale 720x1280 portrait stage to the window (any 9:16 window fills it exactly)
   function fit() {
     const s = Math.min(innerWidth / 720, innerHeight / 1280);
     stage.style.transform = `scale(${s})`;
@@ -16,7 +14,7 @@
   }
   addEventListener('resize', fit); fit();
 
-  // ---------- audio gate (browsers block autoplay; OBS browser source allows it)
+  // ---------- audio gate (browsers block autoplay until the page is clicked once)
   const gate = $('gate');
   function checkGate() { gate.classList.toggle('hide', FORCE_MUTE || SFX.ctx.state === 'running'); }
   SFX.ctx.onstatechange = checkGate;

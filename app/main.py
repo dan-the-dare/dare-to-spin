@@ -151,7 +151,7 @@ def main():
     ap.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to control from a phone/another PC")
     ap.add_argument("--port", type=int, default=8000)
     args = ap.parse_args()
-    print(f"\n  Admin:   http://localhost:{args.port}/admin\n  Display: http://localhost:{args.port}/display  (use this as the OBS Browser Source)\n")
+    print(f"\n  Admin:   http://localhost:{args.port}/admin\n  Display: http://localhost:{args.port}/display  (open it with display.bat and capture that window)\n")
     uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning")
 
 

@@ -1,53 +1,43 @@
 # Dare to Spin
 
-A wheel-and-puzzle game you run on a video call. You control it from a web page; the board, spinning wheel
-and scores are drawn **over your camera** as a **vertical (9:16) virtual webcam** for phone-style video,
-via OBS. All game graphics sit in the top half of the frame, so your face stays visible below.
+A wheel-and-puzzle game you run on a live stream. You control it from a web page; the board, spinning
+wheel and scores are drawn **over your camera** in a **vertical (9:16) video** made for phone viewing.
+All game graphics sit in the top half of the frame, so your face stays visible below.
 
 ```
- Admin page (you) ──► Python server ──► Display page ──► OBS Browser Source ──► OBS Virtual Camera ──► call app
- /admin               game rules         /display (720x1280)                      (pick it as your camera)
+ Admin page (you) ──► Python server ──► Display window (9:16) ──► TikTok LIVE Studio "Window Capture" ──► your stream
+ /admin               game rules         /display, shows your camera
 ```
 
 ## 1. Install (Windows)
 
 1. Install **64-bit Python 3.11+** (python.org) and then `pip install pipenv`.
-2. Install **OBS Studio** (obsproject.com), version 28 or newer (Virtual Camera is built in).
+2. Install **TikTok LIVE Studio** and log in.
 3. Double-click **`run.bat`** (first run installs dependencies). It opens the host page at
    <http://localhost:8000/admin>. Leave the window open.
 
 macOS/Linux: `./run.sh`.
 
-## 2. Send the game into your video call (OBS)
+## 2. Set up the stream (TikTok LIVE Studio)
 
-First set the canvas to vertical: **Settings → Video**: Base and Output resolution **720x1280**.
-
-Then pick ONE way to get your camera behind the graphics:
-
-### Option A - the game page uses your camera (simplest)
-1. In OBS: **Sources → + → Browser**. URL: `http://localhost:8000/display`, Width **720**, Height **1280**.
-   Tick **Control audio via OBS**.
+1. Double-click **`display.bat`**. A narrow, tall window opens (the game display, 9:16). Click once inside it
+   to enable sound. Edit the size in `display.bat` if it doesn't fit your screen; keep it roughly 9:16.
 2. In the admin page, tick *Use my camera as the background*, click *Detect cameras*, and pick your webcam.
-   (The page opens the webcam itself. Only one app can use a webcam at a time, so don't also add it in OBS.)
+   The display window now shows your camera with the game on top.
+   (Only one app can use a webcam at a time, so don't also add the webcam as a source in LIVE Studio.)
+3. In TikTok LIVE Studio, choose a **portrait** layout, then add a source: **Add source → Window Capture**,
+   and select the *Dare to Spin* window. Resize it to fill the whole canvas (crop off the title bar and
+   any black edges if they show).
+4. Make sure your **microphone** is on in the audio mixer so viewers hear you.
+5. Go live.
 
-### Option B - OBS provides the camera (most reliable, lets you crop/position)
-1. In OBS add **Sources → + → Video Capture Device** (your webcam). Right-click → Transform → *Fit to screen*
-   (crop the sides so it fills the portrait frame).
-2. Add **Sources → + → Browser** *above* it. URL: `http://localhost:8000/display?transparent=1`,
-   Width **720**, Height **1280**. Tick **Control audio via OBS**.
-3. In the admin page, un-tick *Use my camera as the background*.
+Keep the display window uncovered and not minimized, since some capture modes need it visible.
+The exact menu names vary between LIVE Studio versions.
 
-Finally click **Start Virtual Camera** in OBS, and in Zoom/Meet/Teams choose camera **"OBS Virtual Camera"**.
-(Most call apps send portrait video fine on phones; on desktop apps the portrait frame may show with side bars.)
-
-### Sound effects in the call
-The virtual camera carries **video only**. To let people hear the wheel/dings, either:
-- In the call app use **Share screen → share computer sound**, or
-- Install a virtual audio cable (e.g. **VB-Cable**), set OBS **Settings → Audio → Advanced → Monitoring Device**
-  to *CABLE Input*, set the browser source to *Monitor and Output*, and choose *CABLE Output* as your
-  microphone in the call (use a mixer such as Voicemeeter if you also want your voice on it).
-
-If you open `/display` in a normal browser to test, click the page once to enable audio.
+### Sound effects on the stream
+The wheel ticks, dings and buzzers play from your computer's speakers. To put them on the stream, enable
+your **system / desktop audio** in LIVE Studio's audio mixer (names vary by version). If your viewers hear them
+twice or echo, use headphones.
 
 ## 3. Running a game
 
