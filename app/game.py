@@ -24,7 +24,7 @@ RECESS_SECONDS = 120  # the recess break; the host continues by hand even after 
 FUN_ICONS = {"karaoke": "\U0001F3A4", "donation": "\U0001F49D", "recess": "\U0001F3B6", "truth": "\U0001F4A1"}
 FUN_HOST_NOTES = {  # shown to the host on the admin page
     "karaoke": "Sing a song for 30 seconds.",
-    "donation": "Make the $5 donation to charity.",
+    "donation": "Make the $1 donation to charity.",
     "recess": "2-minute break - play some music. The timer is on screen; continue when it ends.",
     "truth": "Tell a true fact about yourself.",
 }

@@ -55,7 +55,7 @@ twice or echo, use headphones.
    - **Buy vowel** ($250) → click the vowel.
    - **Solve** → then **Correct** / **Incorrect** (you judge the spelling).
 5. Bankrupt, Lose a Turn and Free Play wedges are handled automatically. The wheel also has four **fun spaces**:
-   **KARAOKE** (you sing for 30 seconds), **DONATION** (you donate $5 to charity), **RECESS** (2-minute break,
+   **KARAOKE** (you sing for 30 seconds), **DONATION** (you donate $1 to charity), **RECESS** (2-minute break,
    you play music) and **TRUTH** (you tell a true fact about yourself). When one comes up, a big card covers the
    board, the game waits, and the player keeps their turn. Nothing happens until you click **Done - continue
    the game** on the admin page, and then the same player spins again.
