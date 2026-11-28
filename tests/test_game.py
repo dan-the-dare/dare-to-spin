@@ -90,7 +90,7 @@ def test_cannot_guess_before_spinning_or_repeat_letters():
 def test_cannot_act_while_wheel_spinning():
     g = make_game()
     g.spin(0)
-    with pytest.raises(GameError, match="spinning"):
+    with pytest.raises(GameError, match="dropping"):
         g.guess("L")
 
 
@@ -255,7 +255,7 @@ def test_actions_and_rejections_are_logged_with_state(tmp_path):
     actions = [r for r in recs if r["event"] == "action"]
     assert [a["type"] for a in actions] == ["add_player", "new_puzzle", "spin"]
     rejected = [r for r in recs if r["event"] == "action_rejected"]
-    assert len(rejected) == 1 and rejected[0]["args"] == {"letter": "A"} and "Spin" in rejected[0]["error"]
+    assert len(rejected) == 1 and rejected[0]["args"] == {"letter": "A"} and "Drop the puck" in rejected[0]["error"]
     spin_rec = actions[-1]
     assert spin_rec["state"]["phase"] == "consonant" and spin_rec["state"]["spin"]["index"] == 0
     assert spin_rec["state"]["puzzle"]["phrase"] and spin_rec["ts"].endswith("+00:00")
@@ -499,7 +499,7 @@ def test_options_at_start_of_turn_show_what_is_available():
     who, states, labels = opts(g)
     assert who == "Ann"
     assert states == {"spin": "ok", "vowel": "no", "solve": "ok"}  # no money yet: vowel is crossed out
-    assert labels[1].startswith("BUY A VOWEL $250") and labels[1].endswith("✕")
+    assert labels[1].startswith("BUY A VOWEL 250") and labels[1].endswith("✕")
     g.s["players"][0]["round"] = 250
     assert opts(g)[1]["vowel"] == "ok"
 
@@ -517,11 +517,11 @@ def test_options_for_consonant_vowel_free_play_and_solving():
     g = make_game()
     spin(g, 1)
     who, states, labels = opts(g)
-    assert states == {"consonant": "info"} and labels == ["CALL A CONSONANT - $1000 EACH"]
+    assert states == {"consonant": "info"} and labels == ["CALL A CONSONANT - 1000 PTS EACH"]
     assert g.public_state()["free"] is False
     g.guess("L")
     g.buy_vowel()
-    assert opts(g)[2] == [f"CALL A VOWEL (${VOWEL_COST})"]
+    assert opts(g)[2] == [f"CALL A VOWEL ({VOWEL_COST} PTS)"]
     g.guess("O")
     g.solve_start()
     assert opts(g)[2] == ["SOLVE THE PUZZLE!"]
@@ -534,17 +534,17 @@ def test_options_for_consonant_vowel_free_play_and_solving():
 def test_default_language_is_english():
     g = make_game()
     assert g.s["settings"]["language"] == "en"
-    assert g.public_state()["message"] == "Ann, spin the wheel!"
+    assert g.public_state()["message"] == "Ann, drop the puck!"
 
 
 def test_spanish_messages_and_options():
     g = make_game()
     g.set_settings(language="es")
-    assert g.public_state()["message"] == "¡Ann, gira la rueda!"  # re-rendered on the switch
-    assert g.choices()["options"][0]["label"] == "GIRAR"
+    assert g.public_state()["message"] == "¡Ann, suelta la ficha!"  # re-rendered on the switch
+    assert g.choices()["options"][0]["label"] == "SOLTAR"
     spin(g, 0)
-    assert g.s["message"] == "Ann: $500 - elige una consonante"
-    assert g.choices()["options"][0]["label"] == "DI UNA CONSONANTE - $500 C/U"
+    assert g.s["message"] == "Ann: 500 pts - elige una consonante"
+    assert g.choices()["options"][0]["label"] == "DI UNA CONSONANTE - 500 PTS C/U"
     assert {w["label"] for w in g.public_state()["wedges"]} >= {"BANCARROTA", "PIERDE TURNO", "JUEGO LIBRE"}
 
 
@@ -552,12 +552,12 @@ def test_spanglish_shows_both_languages_everywhere():
     g = make_game()
     g.set_settings(language="spanglish")
     st = g.public_state()
-    assert st["message"] == "Ann, spin the wheel!\n¡Ann, gira la rueda!"
-    assert st["choices"]["options"][0]["label"].split("\n") == ["SPIN", "GIRAR"]
+    assert st["message"] == "Ann, drop the puck!\n¡Ann, suelta la ficha!"
+    assert st["choices"]["options"][0]["label"].split("\n") == ["DROP", "SOLTAR"]
     assert next(w for w in st["wedges"] if w["type"] == "bankrupt")["label"] == "BANKRUPT\nBANCARROTA"
     spin(g, 0)
     g.guess("L")
-    assert g.s["message"] == "3 Ls! Ann earns $1500\n¡3 L! Ann gana $1500"
+    assert g.s["message"] == "3 Ls! Ann earns 1500 pts\n¡3 L! Ann gana 1500 pts"
     spin(g, 0)
     g.guess("Z")  # miss
     assert g.s["message"] == "No Z. Bob's turn\nNo hay Z. Turno de Bob"
@@ -570,7 +570,7 @@ def test_suffix_parts_stay_in_one_language_per_line():
     g.guess("B")
     spin(g, 0)
     g.guess("C")
-    assert g.s["message"].endswith(" - the board is full, solve it!\n¡1 C! Ann gana $500 - ¡el tablero está lleno, resuélvelo!")
+    assert g.s["message"].endswith(" - the board is full, solve it!\n¡1 C! Ann gana 500 pts - ¡el tablero está lleno, resuélvelo!")
 
 
 def test_hint_tag_only_in_spanglish_and_names_the_puzzle_language():
@@ -699,7 +699,7 @@ def test_tech_tiktok_pack_imports_cleanly(tmp_path):
 
 
 # ---------------------------------------------------------------- fun spaces
-FUN_WHEEL = "500, KARAOKE, DONATION, RECESS, TRUTH, 1000"  # indexes 0..5
+FUN_WHEEL = "500, KARAOKE, PINBALL, RECESS, TRUTH, 1000"  # indexes 0..5
 
 
 def fun_game(**kw):
@@ -709,18 +709,18 @@ def fun_game(**kw):
 
 
 def test_parse_fun_wedges_and_aliases():
-    w = parse_wedges("500, KARAOKE, donation, Recess, truth, 600")
-    assert [x["type"] for x in w] == ["cash", "karaoke", "donation", "recess", "truth", "cash"]
-    assert [x["type"] for x in parse_wedges("500, donación, recreo, verdad, karaoke, 700")][1:4] == ["donation", "recess", "truth"]
+    w = parse_wedges("500, KARAOKE, pinball, Recess, truth, 600")
+    assert [x["type"] for x in w] == ["cash", "karaoke", "pinball", "recess", "truth", "cash"]
+    assert [x["type"] for x in parse_wedges("500, pinball, recreo, verdad, karaoke, 700")][1:4] == ["pinball", "recess", "truth"]
 
 
 def test_default_wheel_has_the_four_fun_spaces_spread_out():
     from app.game import DEFAULT_WEDGE_TEXT
     w = parse_wedges(DEFAULT_WEDGE_TEXT)
-    assert len(w) == 24
-    fun = [i for i, x in enumerate(w) if x["type"] in ("karaoke", "donation", "recess", "truth")]
-    assert sorted(w[i]["type"] for i in fun) == ["donation", "karaoke", "recess", "truth"]
-    assert all(b - a >= 4 for a, b in zip(fun, fun[1:]))
+    assert len(w) == 16
+    fun = [i for i, x in enumerate(w) if x["type"] in ("karaoke", "pinball", "recess", "truth")]
+    assert sorted(w[i]["type"] for i in fun) == ["karaoke", "pinball", "recess", "truth"]
+    assert all(b - a >= 2 for a, b in zip(fun, fun[1:]))
 
 
 def test_landing_on_a_fun_space_waits_for_the_host():
@@ -746,17 +746,17 @@ def test_each_fun_space_has_its_own_card():
         g.s["phase"] = "turn"
         spin(g, idx)
         seen[g.public_state()["fun"]["kind"]] = g.public_state()["fun"]["title"]
-    assert seen == {"karaoke": "KARAOKE!", "donation": "DONATION!", "recess": "RECESS!", "truth": "TRUTH!"}
+    assert seen == {"karaoke": "KARAOKE!", "pinball": "PINBALL!", "recess": "RECESS!", "truth": "TRUTH!"}
     assert g.admin_state()["fun_note"] == "Tell a true fact about yourself."
 
 
 def test_host_must_continue_and_the_same_player_spins_again():
     g = fun_game()
-    spin(g, 2)  # DONATION
+    spin(g, 2)  # PINBALL
     g.fun_done()
     assert g.s["phase"] == "turn" and g.player["name"] == "Ann"  # keeps the turn
     assert g.public_state()["fun"] is None
-    assert g.s["events"][-1]["type"] == "fun_done" and "spin the wheel" in g.s["message"]
+    assert g.s["events"][-1]["type"] == "fun_done" and "drop the puck" in g.s["message"]
     assert timer(g)["left"] == float(DT)  # a fresh clock for the spin
     with pytest.raises(GameError, match="No fun space"):
         g.fun_done()
@@ -765,7 +765,7 @@ def test_host_must_continue_and_the_same_player_spins_again():
 def test_cannot_continue_while_the_wheel_is_still_spinning():
     g = fun_game()
     g.spin(1)
-    with pytest.raises(GameError, match="spinning"):
+    with pytest.raises(GameError, match="dropping"):
         g.fun_done()
     g.clock[0] += 20
     g.fun_done()
@@ -789,7 +789,7 @@ def test_fun_space_options_panel_and_other_languages():
     g.set_settings(language="es")
     pub = g.public_state()
     assert pub["fun"]["title"] == "¡RECREO!" and "CAYÓ EN" in pub["fun"]["who"]
-    assert [w["label"] for w in pub["wedges"]][1:5] == ["KARAOKE", "DONACIÓN", "RECREO", "VERDAD"]
+    assert [w["label"] for w in pub["wedges"]][1:5] == ["KARAOKE", "PINBALL", "RECREO", "VERDAD"]
     g.set_settings(language="spanglish")
     assert "\n" in g.public_state()["fun"]["title"]  # both languages, one per line
 
@@ -817,12 +817,12 @@ def test_wheel_editing_is_gone_from_the_api_and_admin_state(client):
     assert post(client, type="set_wedges", text="500, 600, 700, 800").status_code == 400
     state = client.get("/api/state").json()
     assert "wedge_text" not in state and "default_wedge_text" not in state
-    assert len(state["wedges"]) == 24
+    assert len(state["wedges"]) == 16
 
 
 def test_saved_games_with_an_old_wheel_get_the_current_one(tmp_path):
     import json as _json
-    old = [{"type": "cash", "label": f"${v}", "value": v} for v in (100, 200, 300, 400, 500)]
+    old = [{"type": "cash", "label": str(v), "value": v} for v in (100, 200, 300, 400, 500)]
     (tmp_path / "game.json").write_text(_json.dumps({
         "wedges": old, "wedge": 2, "phase": "consonant", "turn": 0, "round": 1,
         "players": [{"name": "Zed", "round": 0, "total": 0}],
@@ -830,8 +830,8 @@ def test_saved_games_with_an_old_wheel_get_the_current_one(tmp_path):
     }))
     c = TestClient(create_app(tmp_path))
     st = c.get("/api/state").json()
-    assert len(st["wedges"]) == 24 and st["wedge"] is None
-    assert st["phase"] == "turn" and "spin the wheel" in st["message"]  # Zed just spins again
+    assert len(st["wedges"]) == 16 and st["wedge"] is None
+    assert st["phase"] == "turn" and "drop the puck" in st["message"]  # Zed just spins again
     assert post(c, type="spin").status_code == 200
 
 
@@ -1063,7 +1063,7 @@ def test_correct_consonant_lets_the_player_keep_guessing_at_the_same_value():
     assert g.player["name"] == "Ann" and g.s["phase"] == "consonant"
     g.guess("W")  # 1 W at the same $1000, no new spin
     assert g.player["round"] == 4000 and g.s["phase"] == "consonant" and g.player["name"] == "Ann"
-    assert g.public_state()["choices"]["options"][0]["label"] == "CONSONANT $1000"
+    assert g.public_state()["choices"]["options"][0]["label"] == "CONSONANT 1000 PTS"
 
 
 def test_a_wrong_consonant_ends_the_streak_and_passes_the_turn():

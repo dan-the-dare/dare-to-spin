@@ -1,4 +1,4 @@
-"""Dare to Spin server: game API, websocket push, admin + display pages."""
+"""Dare to Spell server: game API, websocket push, admin + display pages."""
 from __future__ import annotations
 
 import argparse
@@ -44,7 +44,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
             with contextlib.suppress(asyncio.CancelledError):
                 await task
 
-    app = FastAPI(title="Dare to Spin", lifespan=lifespan)
+    app = FastAPI(title="Dare to Spell", lifespan=lifespan)
     app.state.game, app.state.store = game, store
 
     def view(role: str) -> dict:
@@ -211,7 +211,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
 def main():
     import uvicorn
 
-    ap = argparse.ArgumentParser(description="Dare to Spin - a wheel game for video calls")
+    ap = argparse.ArgumentParser(description="Dare to Spell - a plinko word game for video calls")
     ap.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to control from a phone/another PC")
     ap.add_argument("--port", type=int, default=8000)
     args = ap.parse_args()

@@ -27,11 +27,11 @@
     const s = S, p = s.players[s.turn], spinning = Date.now() < spinUntil;
     const wedge = s.wedge != null ? s.wedges[s.wedge] : null;
     const cashWedge = wedge && s.phase === 'consonant';
-    const label = { idle: 'Add players, then start a puzzle', turn: 'SPIN, buy a vowel, or solve',
-      consonant: (s.chain ? (s.free ? 'Correct! Call another letter' : `Correct! ${wedge ? wedge.label : ''} - call another consonant`) + ', or spin / buy a vowel / solve' : s.free ? 'FREE PLAY: call any letter' : `${wedge ? wedge.label : ''} - call a consonant`),
+    const label = { idle: 'Add players, then start a puzzle', turn: 'DROP the puck, buy a vowel, or solve',
+      consonant: (s.chain ? (s.free ? 'Correct! Call another letter' : `Correct! ${wedge ? wedge.label : ''} - call another consonant`) + ', or drop / buy a vowel / solve' : s.free ? 'FREE PLAY: call any letter' : `${wedge ? wedge.label : ''} - call a consonant`),
       vowel: 'Call a vowel', solving: 'Judge the solution', fun: 'FUN SPACE - do it, then continue',
       round_over: 'Round over - next puzzle?' }[s.phase];
-    $('turnline').textContent = (p && s.phase !== 'idle' ? `${p.name}: ` : '') + (spinning ? 'wheel spinning…' : label);
+    $('turnline').textContent = (p && s.phase !== 'idle' ? `${p.name}: ` : '') + (spinning ? 'puck dropping…' : label);
     $('hintline').textContent = s.puzzle_id ? `${s.category}${s.full_hint ? ' - hint: ' + s.full_hint : ''}` : '';
     $('answer').textContent = s.phrase || '';
 

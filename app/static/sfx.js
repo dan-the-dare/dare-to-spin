@@ -24,7 +24,7 @@ const SFX = (() => {
 
   const S = {
     ctx, setVolume,
-    // wheel flapper click
+    // puck hitting a peg
     tick() {
       const n = t();
       if (n - lastTick < 0.03) return;
@@ -75,7 +75,7 @@ const SFX = (() => {
       tone(659, n, 0.28, 'sine', 0.22);
       tone(494, n + 0.2, 0.55, 'sine', 0.2);
     },
-    // playful rising run for a fun space (karaoke / donation / recess / truth)
+    // playful rising run for a fun space (karaoke / pinball / recess / truth)
     fun() {
       const n = t();
       [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => {

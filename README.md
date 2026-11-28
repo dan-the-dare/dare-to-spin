@@ -1,7 +1,7 @@
-# Dare to Spin
+# Dare to Spell
 
-A wheel-and-puzzle game you run on a live stream. You control it from a web page; the board, spinning
-wheel and scores appear in a single game panel that you layer **over your camera inside TikTok LIVE Studio**,
+A plinko-and-puzzle game you run on a live stream. You control it from a web page; the board, plinko
+board and scores appear in a single game panel that you layer **over your camera inside TikTok LIVE Studio**,
 in a vertical (9:16) stream made for phone viewing. The game itself never touches your camera.
 
 ```
@@ -24,7 +24,7 @@ macOS/Linux: `./run.sh`.
    whole canvas; LIVE Studio's own camera source is the sharpest option).
 2. Double-click **`display.bat`**. The game panel opens in its own window. Click once inside it to enable
    sound. Edit the size in `display.bat` if it doesn't fit your screen; keep it roughly 15:16, and bigger is sharper.
-3. In LIVE Studio add a source: **Add source → Window Capture**, and select the *Dare to Spin* window. Place it
+3. In LIVE Studio add a source: **Add source → Window Capture**, and select the *Dare to Spell* window. Place it
    over the **top** of the canvas, full width (crop off the title bar if it shows). It is the same width as a
    portrait canvas and about 60% as tall, so it covers the top 60% and leaves the bottom 40% for your face (or,
    with co-hosts, a 2x2 grid of squares for you and 3 guests).
@@ -35,7 +35,7 @@ Keep the display window uncovered and not minimized, since some capture modes ne
 The exact menu names vary between LIVE Studio versions.
 
 ### Sound effects on the stream
-The wheel ticks, dings and buzzers play from your computer's speakers. To put them on the stream, enable
+The plinko clicks, dings and buzzers play from your computer's speakers. To put them on the stream, enable
 your **system / desktop audio** in LIVE Studio's audio mixer (names vary by version). If your viewers hear them
 twice or echo, use headphones.
 
@@ -50,28 +50,28 @@ twice or echo, use headphones.
    (Á → A) and `¿ ¡` are ignored, but **Ñ** is its own letter.
 3. Press **Next puzzle** (or *Play* on a specific one). The first player is up.
 4. When a player says what they want to do:
-   - **Spin** → the wheel spins on the display and lands on a wedge → click the letter they call
-     (or just press the key). Consonants pay the wedge value × count.
+   - **Drop puck** → a puck falls through the plinko board on the display and lands in a slot → click the letter they call
+     (or just press the key). Consonants pay the slot's points × count.
      After a correct consonant the player keeps the turn and can call **more consonants at the same value**
-     without spinning again (or spin, buy a vowel or solve instead). A wrong letter passes the turn.
-   - **Buy vowel** ($250) → click the vowel.
+     without dropping again (or drop, buy a vowel or solve instead). A wrong letter passes the turn.
+   - **Buy vowel** (250 points) → click the vowel.
    - **Solve** → then **Correct** / **Incorrect** (you judge the spelling).
-5. Bankrupt, Lose a Turn and Free Play wedges are handled automatically. The wheel also has four **fun spaces**:
-   **KARAOKE** (you sing for 30 seconds), **DONATION** (you donate $1 to charity), **RECESS** (2-minute break,
+5. Bankrupt, Lose a Turn and Free Play slots are handled automatically. The board also has four **fun spaces**:
+   **KARAOKE** (you sing for 30 seconds), **PINBALL** (you play 2 minutes of pinball), **RECESS** (2-minute break,
    you play music) and **TRUTH** (you tell a true fact about yourself). When one comes up, a big card covers the
    board, the game waits, and the player keeps their turn. Nothing happens until you click **Done - continue
-   the game** on the admin page, and then the same player spins again.
+   the game** on the admin page, and then the same player drops again.
    **Undo** reverses the last step,
    and every score is editable if you need to fix something.
 
 **On-screen help for players:** the display always shows the A-Z letters (vowels in orange, called letters as
-empty dashed slots, letters you can call right now glowing green, others greyed out) and a panel with the current player's options: SPIN, BUY A
-VOWEL ($250) and SOLVE, with unavailable ones crossed out (for example a vowel when they can't afford one). During
-a spin it says what to call next, such as "CALL A CONSONANT - $900 EACH".
+empty dashed slots, letters you can call right now glowing green, others greyed out) and a panel with the current player's options: DROP, BUY A
+VOWEL (250) and SOLVE, with unavailable ones crossed out (for example a vowel when they can't afford one). After
+a drop it says what to call next, such as "CALL A CONSONANT - 900 PTS EACH".
 
 **Languages:** pick *Game language* under *Language, sound & timer*: **English**, **Español** or
 **Spanglish**. Spanglish shows every on-screen text twice (English on top, Spanish below): messages, the player's
-options, wheel wedges, the category, "BANK / BANCO" and the sound prompt. When you show the hint it also says
+options, plinko slots, the category, "BANK / BANCO" and the sound prompt. When you show the hint it also says
 whether the puzzle is an **ENGLISH PUZZLE / ACERTIJO EN INGLÉS** or a **SPANISH PUZZLE / ACERTIJO EN ESPAÑOL**
 (the *Show hint* button works even if a puzzle has no hint text). *Next/Random puzzle* only picks puzzles in the
 chosen language (Spanglish picks from both). The host controls stay in English. Player names, puzzle text and
@@ -79,7 +79,7 @@ hints are shown exactly as typed; the category is translated when it's one of th
 (Phrase/Frase, Title/Título, …).
 
 **Turn timer:** while the host is waiting on a player (to choose spin / vowel / solve, or to call a letter),
-a countdown bar runs on the display (default **20 seconds**, starts when the wheel stops). When it hits zero
+a countdown bar runs on the display (default **20 seconds**, starts when the puck lands). When it hits zero
 the display plays one soft two-note chime and the turn **passes automatically** to the next player, whose clock
 starts 2 seconds later (no money is
 lost, and a pending vowel purchase isn't charged). *Undo* reverses an automatic pass. If a whole round of turns

@@ -15,20 +15,20 @@ SEP = "\n"
 TEXT = {
     "start": ("Add players and start a puzzle", "Añade jugadores y empieza un acertijo"),
     "turn_of": ("{name}'s turn", "Turno de {name}"),
-    "spin_prompt": ("{name}, spin the wheel!", "¡{name}, gira la rueda!"),
-    "cash": ("{name}: {label} - pick a consonant", "{name}: {label} - elige una consonante"),
+    "spin_prompt": ("{name}, drop the puck!", "¡{name}, suelta la ficha!"),
+    "cash": ("{name}: {label} pts - pick a consonant", "{name}: {label} pts - elige una consonante"),
     "free": ("{name}: FREE PLAY - pick any letter!", "{name}: ¡JUEGO LIBRE - elige cualquier letra!"),
     "bankrupt": ("BANKRUPT! {name} loses everything. {next}'s turn",
                  "¡BANCARROTA! {name} lo pierde todo. Turno de {next}"),
     "lose_turn": ("Lose a turn! {next}'s turn", "¡Pierdes el turno! Turno de {next}"),
-    "buy_vowel": ("{name} buys a vowel (${cost})", "{name} compra una vocal (${cost})"),
-    "hit_earn": ("{count} {letter}{s}! {name} earns ${gain}", "¡{count} {letter}! {name} gana ${gain}"),
+    "buy_vowel": ("{name} buys a vowel ({cost} pts)", "{name} compra una vocal ({cost} pts)"),
+    "hit_earn": ("{count} {letter}{s}! {name} earns {gain} pts", "¡{count} {letter}! {name} gana {gain} pts"),
     "hit_keep": ("{count} {letter}{s}! {name} keeps the turn", "¡{count} {letter}! {name} sigue jugando"),
     "board_full": (" - the board is full, solve it!", " - ¡el tablero está lleno, resuélvelo!"),
     "miss_free": ("No {letter}. Free play - {name} keeps the turn", "No hay {letter}. Juego libre - {name} sigue jugando"),
     "miss": ("No {letter}. {next}'s turn", "No hay {letter}. Turno de {next}"),
     "solving": ("{name} is solving the puzzle...", "{name} está resolviendo el acertijo..."),
-    "solved": ("{name} solved it! +${gained}", "¡{name} lo resolvió! +${gained}"),
+    "solved": ("{name} solved it! +{gained} pts", "¡{name} lo resolvió! +{gained} pts"),
     "wrong": ("Sorry {name}. {next}'s turn", "Lo siento, {name}. Turno de {next}"),
     "revealed": ("The puzzle is revealed", "Se reveló el acertijo"),
     "timeout_solo": ("Time's up, {name}! Still your turn", "¡Se acabó el tiempo, {name}! Sigues tú"),
@@ -39,14 +39,14 @@ TEXT = {
     "no_players": ("No players left - add a player to continue", "No quedan jugadores - agrega uno para continuar"),
     # fun spaces: the host does something, then continues the game by hand
     "fun_karaoke": ("{name} landed on KARAOKE! Time to sing!", "¡{name} cayó en KARAOKE! ¡A cantar!"),
-    "fun_donation": ("{name} landed on DONATION! A $1 gift to charity", "¡{name} cayó en DONACIÓN! $1 para una causa benéfica"),
+    "fun_pinball": ("{name} landed on PINBALL! Time to play", "¡{name} cayó en PINBALL! ¡A jugar!"),
     "fun_recess": ("{name} landed on RECESS! Break time", "¡{name} cayó en RECREO! ¡Hora de descansar!"),
     "fun_truth": ("{name} landed on TRUTH! Here comes a true fact", "¡{name} cayó en VERDAD! Aquí va un dato real"),
     "card_landed": ("{name} LANDED ON", "{name} CAYÓ EN"),
     "card_karaoke": ("KARAOKE!", "¡KARAOKE!"),
     "card_karaoke_sub": ("The host sings for 30 seconds", "El anfitrión canta durante 30 segundos"),
-    "card_donation": ("DONATION!", "¡DONACIÓN!"),
-    "card_donation_sub": ("The host donates $1 to charity", "El anfitrión dona $1 a una causa benéfica"),
+    "card_pinball": ("PINBALL!", "¡PINBALL!"),
+    "card_pinball_sub": ("The host plays 2 minutes of pinball", "El anfitrión juega 2 minutos de pinball"),
     "card_recess": ("RECESS!", "¡RECREO!"),
     "card_recess_sub": ("2-minute break - music time", "Descanso de 2 minutos - ¡a poner música!"),
     "card_truth": ("TRUTH!", "¡VERDAD!"),
@@ -55,20 +55,20 @@ TEXT = {
     # the "your options" panel
     "c_wait": ("WAITING FOR A PUZZLE", "ESPERANDO UN ACERTIJO"),
     "c_over": ("ROUND OVER", "FIN DE LA RONDA"),
-    "c_spin": ("SPIN", "GIRAR"),
-    "c_vowel": ("BUY A VOWEL ${cost}", "COMPRAR VOCAL ${cost}"),
+    "c_spin": ("DROP", "SOLTAR"),
+    "c_vowel": ("BUY A VOWEL {cost}", "COMPRAR VOCAL {cost}"),
     "c_solve": ("SOLVE", "RESOLVER"),
-    "c_again": ("CONSONANT {label}", "CONSONANTE {label}"),
+    "c_again": ("CONSONANT {label} PTS", "CONSONANTE {label} PTS"),
     "c_free": ("ANY LETTER - FREE PLAY!", "¡CUALQUIER LETRA - JUEGO LIBRE!"),
-    "c_consonant": ("CALL A CONSONANT - {label} EACH", "DI UNA CONSONANTE - {label} C/U"),
-    "c_callvowel": ("CALL A VOWEL (${cost})", "DI UNA VOCAL (${cost})"),
+    "c_consonant": ("CALL A CONSONANT - {label} PTS EACH", "DI UNA CONSONANTE - {label} PTS C/U"),
+    "c_callvowel": ("CALL A VOWEL ({cost} PTS)", "DI UNA VOCAL ({cost} PTS)"),
     "c_solving": ("SOLVE THE PUZZLE!", "¡RESUELVE EL ACERTIJO!"),
-    # wheel wedges
+    # plinko slots
     "w_bankrupt": ("BANKRUPT", "BANCARROTA"),
     "w_lose": ("LOSE A TURN", "PIERDE TURNO"),
     "w_free": ("FREE PLAY", "JUEGO LIBRE"),
     "w_karaoke": ("KARAOKE", "KARAOKE"),
-    "w_donation": ("DONATION", "DONACIÓN"),
+    "w_pinball": ("PINBALL", "PINBALL"),
     "w_recess": ("RECESS", "RECREO"),
     "w_truth": ("TRUTH", "VERDAD"),
     # hint line: which language the puzzle is in (shown in Spanglish mode)
@@ -122,7 +122,7 @@ def render(parts, lang: str) -> str:
 
 def wedge_label(wedge: dict, lang: str) -> str:
     key = {"bankrupt": "w_bankrupt", "lose": "w_lose", "free": "w_free", "karaoke": "w_karaoke",
-           "donation": "w_donation", "recess": "w_recess", "truth": "w_truth"}.get(wedge["type"])
+           "pinball": "w_pinball", "recess": "w_recess", "truth": "w_truth"}.get(wedge["type"])
     return t(key, lang) if key else wedge["label"]
 
 

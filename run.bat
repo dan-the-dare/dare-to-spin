@@ -1,5 +1,5 @@
 @echo off
-rem Starts Dare to Spin on Windows. Pass --host 0.0.0.0 to control it from a phone.
+rem Starts Dare to Spell on Windows. Pass --host 0.0.0.0 to control it from a phone.
 cd /d "%~dp0"
 where pipenv >nul 2>nul
 if errorlevel 1 (
@@ -13,7 +13,7 @@ rem Dependencies need Python 3.11 or newer (64-bit).
 python -c "import sys,struct; print('Using Python', sys.version.split()[0], str(struct.calcsize('P')*8)+'-bit'); sys.exit(0 if sys.version_info>=(3,11) and struct.calcsize('P')==8 else 1)"
 if errorlevel 1 (
   echo.
-  echo Dare to Spin needs 64-bit Python 3.11 or newer ^(3.12 or 3.13 recommended^).
+  echo Dare to Spell needs 64-bit Python 3.11 or newer ^(3.12 or 3.13 recommended^).
   echo Install it from python.org, then delete the .venv folder here and run this again.
   pause
   exit /b 1

@@ -15,7 +15,7 @@
 
   // ---------- language (en | es | spanglish). The server sends game text already translated; these are the page's own words.
   const UI = {
-    today: ['PUZZLES TODAY', 'ACERTIJOS HOY'], bank: ['BANK', 'BANCO'], spinning: ['SPINNING...', 'GIRANDO...'], time: ['TIME!', '¡TIEMPO!'],
+    today: ['PUZZLES TODAY', 'ACERTIJOS HOY'], bank: ['BANK', 'BANCO'], spinning: ['DROPPING...', 'CAYENDO...'], time: ['TIME!', '¡TIEMPO!'],
     gate: ['Click anywhere to enable sound', 'Haz clic para activar el sonido'],
   };
   let LANG = 'en';
@@ -29,111 +29,155 @@
   addEventListener('pointerdown', () => SFX.ctx.resume());
   setTimeout(checkGate, 300);
 
-  // ---------- wheel
-  const canvas = $('wheel'), cx = canvas.getContext('2d');
-  // Zoomed wheel: only the top ~40% is visible. The wheel is drawn K times bigger on a 552x440 canvas (shown at 276x220)
-  // with its centre far below the bottom edge; the pointer sits at the top.
-  const K = 2.8, R = 168, CX = 276, CY = 40 + (R + 9) * K, TAU = Math.PI * 2;
+  // ---------- plinko board
+  // Drawn at 2x (544x608) and shown at 272x304 in the left column. A puck drops in at the top, bounces down 10 rows of
+  // pegs and lands in one of the slots at the bottom; the server picks the slot, and the puck's zig-zag path to it is
+  // built here from the server's seed (so every display replays the same drop).
+  const canvas = $('plinko'), cx = canvas.getContext('2d');
+  const PW = 272, PH = 304, ROWS = 10, BIN_H = 70, BIN_Y = PH - BIN_H, TOP = 30, ROW_H = 19, PUCK_R = 4.6, PEG_R = 2.3, TAU = Math.PI * 2;
   const PALETTE = ['#e8352f', '#f5c518', '#2b78e4', '#2fb257', '#ee7d1a', '#9b4fd6', '#18b5c9', '#e65c9c'];
   let wedges = [];
-  let rot = 0;                       // current wheel rotation (radians, clockwise)
-  let anim = null;                   // {from,to,t0,dur}
-  let flap = 0;                      // last tick time for pointer wiggle
-  let lastIdx = 0;
-
-  const wedgeIdxAt = (r) => {
-    if (!wedges.length) return 0;
-    const w = TAU / wedges.length;
-    return Math.floor((((-r) % TAU) + TAU) % TAU / w) % wedges.length;
-  };
+  let latest = null;                 // newest state from the server
+  let anim = null;                   // {t0, dur, segs, done}
+  let puck = null;                   // {x, y} while falling
+  const flashes = [];                // pegs the puck just hit: {x, y, t}
+  const slotW = () => PW / (wedges.length || 16);
+  const pegY = (r) => TOP + r * ROW_H;
 
   function wedgeStyle(w, i) {
     if (w.type === 'bankrupt') return ['#111', '#fff'];
     if (w.type === 'lose') return ['#f4f4f4', '#111'];
     if (w.type === 'free') return ['#8a3ffc', '#fff'];
     if (w.type === 'karaoke') return ['#c2185b', '#fff'];
-    if (w.type === 'donation') return ['#0d6e3f', '#ffe27a'];
+    if (w.type === 'pinball') return ['#00897b', '#fff'];
     if (w.type === 'recess') return ['#4fc3f7', '#06283d'];
     if (w.type === 'truth') return ['#3f2b96', '#fff'];
     const c = PALETTE[i % PALETTE.length];
     return [c, c === '#f5c518' ? '#111' : '#fff'];
   }
 
-  function drawWheel(now) {
-    cx.clearRect(0, 0, canvas.width, canvas.height);
-    const n = wedges.length || 24, w = TAU / n;
-    cx.save();
-    cx.translate(CX, CY);
-    cx.scale(K, K);
-    // rim
-    cx.beginPath(); cx.arc(0, 0, R + 9, 0, TAU); cx.fillStyle = '#f2c230'; cx.fill();
-    cx.save(); cx.rotate(rot);
-    for (let i = 0; i < n; i++) {
-      const a0 = -Math.PI / 2 + i * w, a1 = a0 + w;
-      const [bg, fg] = wedges.length ? wedgeStyle(wedges[i], i) : ['#345', '#fff'];
-      cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R, a0, a1); cx.closePath();
-      cx.fillStyle = bg; cx.fill();
-      cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.lineWidth = 1.5; cx.stroke();
-      if (wedges.length) {
-        cx.save(); cx.rotate(a0 + w / 2);
-        cx.fillStyle = fg; cx.textAlign = 'right'; cx.textBaseline = 'middle';
-        const lines = wedges[i].label.split('\n');
-        if (lines.length > 1) {                      // Spanglish: English on top, Spanish below, both small
-          cx.font = 'bold 12px Arial';
-          lines.forEach((ln, k) => cx.fillText(ln, R - 12, (k - (lines.length - 1) / 2) * 13));
-        } else {
-          const label = lines[0];
-          cx.font = label.length > 5 ? 'bold 15px Arial' : 'bold 21px Arial Black, Arial';
-          if (label === 'LOSE A TURN' || label === 'PIERDE TURNO') { cx.font = 'bold 13px Arial'; }
-          cx.fillText(label, R - 12, 0);
-        }
-        cx.restore();
-      }
-      // peg
-      cx.beginPath(); cx.arc(Math.cos(a0) * (R - 4), Math.sin(a0) * (R - 4), 3.2, 0, TAU);
-      cx.fillStyle = '#fff'; cx.fill();
-    }
-    cx.restore();
-    // hub
-    const hub = cx.createRadialGradient(0, 0, 2, 0, 0, 26);
-    hub.addColorStop(0, '#fff6c8'); hub.addColorStop(1, '#c99a14');
-    cx.beginPath(); cx.arc(0, 0, 26, 0, TAU); cx.fillStyle = hub; cx.fill();
-    cx.restore();
+  function rng(seed) {                // small seeded PRNG (mulberry32)
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
 
-    // pointer (flapper) at top, wiggles on each tick
-    const wig = Math.max(0, 1 - (now - flap) / 130);
-    cx.save(); cx.translate(CX, 34); cx.scale(1.7, 1.7); cx.rotate(wig * 0.5);
-    cx.beginPath(); cx.moveTo(-13, -26); cx.lineTo(13, -26); cx.lineTo(0, 24); cx.closePath();
-    cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#b00'; cx.stroke();
+  // Positions are in half-slot units: slot centres are odd (2k+1), slot edges even. The puck lands on a peg row at q[r], then
+  // bounces half a slot left or right onto the next row. It starts above a slot centre and has to finish over the target.
+  function makePath(seed, target, n) {
+    const rnd = rng(seed), tpos = 2 * target + 1, starts = [];
+    for (let k = 0; k < n; k++) { const d = tpos - (2 * k + 1); if (Math.abs(d) <= ROWS) starts.push(2 * k + 1); }
+    for (let tries = 0; tries < 60; tries++) {
+      const s = starts[Math.floor(rnd() * starts.length)], d = tpos - s, ups = (ROWS + d) / 2;
+      const steps = Array.from({ length: ROWS }, (_, i) => (i < ups ? 1 : -1));
+      for (let i = steps.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [steps[i], steps[j]] = [steps[j], steps[i]]; }
+      const q = [s]; let ok = true;
+      for (const st of steps) { q.push(q[q.length - 1] + st); if (q[q.length - 1] <= 0 || q[q.length - 1] >= 2 * n) ok = false; }
+      if (ok) return q;
+    }
+    const s = starts[0], dir = Math.sign(tpos - s) || 1, q = [s];   // fallback: walk straight toward the slot, then wiggle in place
+    for (let i = 0; i < ROWS; i++) q.push(q[i] + (q[i] === tpos ? (i % 2 ? -dir : dir) : dir));
+    q[ROWS] = tpos;
+    return q;
+  }
+
+  function startSpin(spin, done) {
+    const n = wedges.length, hw = PW / n / 2, q = makePath(spin.seed, spin.index, n);
+    const X = (j) => q[j] * hw, land = (j) => ({ x: X(j), y: pegY(j) - PEG_R - PUCK_R });
+    const segs = [{ from: { x: X(0), y: PUCK_R + 3 }, to: land(0), w: 1.2, kind: 'fall', peg: 0 }];
+    for (let j = 1; j < ROWS; j++) segs.push({ from: land(j - 1), to: land(j), w: 1, kind: 'hop', peg: j });
+    segs.push({ from: land(ROWS - 1), to: { x: X(ROWS), y: BIN_Y + 18 }, w: 1.5, kind: 'fall', peg: -1 });
+    anim = { t0: performance.now(), dur: spin.duration * 1000, segs, total: segs.reduce((a, s) => a + s.w, 0), seg: -1, done };
+    flashes.length = 0;
+  }
+
+  function stepAnim(now) {
+    if (!anim) return;
+    const t = Math.min(1, (now - anim.t0) / anim.dur) * anim.total;
+    let acc = 0, i = 0;
+    while (i < anim.segs.length - 1 && t >= acc + anim.segs[i].w) { acc += anim.segs[i].w; i++; }
+    const sg = anim.segs[i], u = Math.min(1, (t - acc) / sg.w);
+    // the puck has just reached the peg at the end of every earlier segment: click + flash for each one it passed
+    while (anim.seg < i) {
+      anim.seg++;
+      if (anim.seg > 0) { const p = anim.segs[anim.seg - 1]; if (p.peg >= 0) { flashes.push({ x: p.to.x, y: p.to.y + PUCK_R + PEG_R, t: now }); SFX.tick(); } }
+    }
+    const e = sg.kind === 'fall' ? u * u : u;
+    const hop = sg.kind === 'hop' ? -7 * 4 * u * (1 - u) : 0;
+    puck = { x: sg.from.x + (sg.to.x - sg.from.x) * (sg.kind === 'fall' ? u : (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u))), y: sg.from.y + (sg.to.y - sg.from.y) * e + hop };
+    if (now - anim.t0 >= anim.dur) {
+      const done = anim.done; anim = null; puck = null; done && done();
+    }
+  }
+
+  function drawPuck(x, y, glow) {
+    cx.save();
+    if (glow) { cx.shadowColor = '#fff6b0'; cx.shadowBlur = 10; }
+    const g = cx.createRadialGradient(x - 1.5, y - 1.5, 0.5, x, y, PUCK_R + 1);
+    g.addColorStop(0, '#fffbe0'); g.addColorStop(1, '#e0a010');
+    cx.beginPath(); cx.arc(x, y, PUCK_R, 0, TAU); cx.fillStyle = g; cx.fill();
+    cx.lineWidth = 1.2; cx.strokeStyle = '#7a4a00'; cx.stroke();
     cx.restore();
   }
 
-  const easeOut = (x) => 1 - Math.pow(1 - x, 4);
+  function drawBoard(now) {
+    cx.setTransform(2, 0, 0, 2, 0, 0);
+    cx.clearRect(0, 0, PW, PH);
+    const n = wedges.length || 16, sw = PW / n, landed = anim || !latest || latest.wedge == null ? -1 : latest.wedge;
+    // backboard
+    cx.fillStyle = '#0a1a52'; cx.beginPath(); cx.roundRect(0, 0, PW, PH, 10); cx.fill();
+    const bg = cx.createLinearGradient(0, 0, 0, BIN_Y); bg.addColorStop(0, '#16358f'); bg.addColorStop(1, '#0c2166');
+    cx.fillStyle = bg; cx.beginPath(); cx.roundRect(0, 0, PW, BIN_Y + 10, [10, 10, 0, 0]); cx.fill();
+    // pegs: even rows sit over slot centres, odd rows over the dividers
+    for (let r = 0; r < ROWS; r++) {
+      const y = pegY(r), cols = r % 2 === 0 ? n : n - 1;
+      for (let k = 0; k < cols; k++) {
+        const x = r % 2 === 0 ? (k + 0.5) * sw : (k + 1) * sw;
+        cx.beginPath(); cx.arc(x, y, PEG_R, 0, TAU); cx.fillStyle = '#e6edf8'; cx.fill();
+        cx.beginPath(); cx.arc(x - 0.6, y - 0.6, PEG_R * 0.45, 0, TAU); cx.fillStyle = '#fff'; cx.fill();
+      }
+    }
+    for (const f of flashes) {
+      const a = 1 - (now - f.t) / 220;
+      if (a > 0) { cx.beginPath(); cx.arc(f.x, f.y, PEG_R + 4 * a, 0, TAU); cx.fillStyle = `rgba(255,236,150,${0.75 * a})`; cx.fill(); }
+    }
+    while (flashes.length && now - flashes[0].t > 240) flashes.shift();
+    // slots (labels read bottom-to-top so they fit the narrow bins)
+    for (let i = 0; i < n; i++) {
+      const w = wedges[i], [bgc, fg] = w ? wedgeStyle(w, i) : ['#345', '#fff'], x = i * sw;
+      cx.fillStyle = bgc; cx.fillRect(x, BIN_Y, sw, BIN_H);
+      cx.fillStyle = 'rgba(0,0,0,.18)'; cx.fillRect(x, BIN_Y, sw, 5);
+      if (w) {
+        const label = w.label.split('\n')[0];
+        cx.save(); cx.translate(x + sw / 2, BIN_Y + BIN_H / 2 + 2); cx.rotate(-Math.PI / 2);
+        cx.fillStyle = fg; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.font = 'bold 10px Arial'; const wd = cx.measureText(label).width;
+        cx.font = `bold ${Math.max(8, Math.min(13, sw - 3, (BIN_H - 12) / wd * 10))}px Arial`;
+        cx.fillText(label, 0, 0);
+        cx.restore();
+      }
+    }
+    cx.strokeStyle = '#f2c230'; cx.lineWidth = 1.5;                       // dividers
+    for (let i = 0; i <= n; i++) { cx.beginPath(); cx.moveTo(i * sw, BIN_Y); cx.lineTo(i * sw, PH); cx.stroke(); }
+    if (landed >= 0 && landed < n) {                                     // the slot the puck landed in
+      const pulse = 0.5 + 0.5 * Math.sin(now / 160);
+      cx.fillStyle = `rgba(255,255,255,${0.10 + 0.18 * pulse})`; cx.fillRect(landed * sw, BIN_Y, sw, BIN_H);
+      cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.strokeRect(landed * sw + 1, BIN_Y + 1, sw - 2, BIN_H - 2);
+      drawPuck((landed + 0.5) * sw, BIN_Y + 18, true);
+    }
+    if (puck) drawPuck(puck.x, puck.y, true);
+    cx.strokeStyle = '#f2c230'; cx.lineWidth = 3; cx.beginPath(); cx.roundRect(1.5, 1.5, PW - 3, PH - 3, 10); cx.stroke();
+  }
+
   let lastFrame = 0;
   function tick(now) {
     lastFrame = performance.now();
-    if (anim) {
-      const p = Math.min(1, (now - anim.t0) / anim.dur);
-      rot = anim.from + (anim.to - anim.from) * easeOut(p);
-      const idx = wedgeIdxAt(rot);
-      if (idx !== lastIdx) { lastIdx = idx; flap = now; SFX.tick(); }
-      if (p >= 1) { const done = anim.done; anim = null; done && done(); }
-    }
-    drawWheel(now);
+    stepAnim(now);
+    drawBoard(now);
     tickTimer(now);
   }
-  function frame(now) { tick(now); requestAnimationFrame(frame); }
-  // A covered/hidden window can stop animation frames. Keep the game moving anyway (wheel result, timer, reveals).
+  function frame(now) { tick(performance.now()); requestAnimationFrame(frame); }
+  // A covered/hidden window can stop animation frames. Keep the game moving anyway (puck result, timer, reveals).
   setInterval(() => { if (performance.now() - lastFrame > 400) tick(performance.now()); }, 200);
-
-  function startSpin(spin, done) {
-    const n = wedges.length, w = TAU / n;
-    const desired = ((-(spin.index + 0.5 + spin.offset) * w) % TAU + TAU) % TAU;
-    const cur = ((rot % TAU) + TAU) % TAU;
-    const delta = ((desired - cur) % TAU + TAU) % TAU + spin.turns * TAU;
-    anim = { from: rot, to: rot + delta, t0: performance.now(), dur: spin.duration * 1000, done };
-    lastIdx = wedgeIdxAt(rot);
-  }
 
   // ---------- board
   const boardEl = $('board');
@@ -218,13 +262,13 @@
 
   // ---------- players / text
   function renderPlayers(st) {
-    const money = (v) => (v < 0 ? '-$' + -v : '$' + v);
+    const pts = (v) => String(v);
     const el = $('players');
     el.className = st.players.length > 3 ? 'two' : '';
     el.innerHTML = st.players.map((p, i) =>
       `<div class="pl c${i % 6}${i === st.turn && st.phase !== 'idle' && st.phase !== 'round_over' ? ' active' : ''}">` +
-      `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">${tr('bank', ' / ')} ${money(p.total)}</div></div>` +
-      `<div class="round">${money(p.round)}</div></div>`).join('');
+      `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">${tr('bank', ' / ')} ${pts(p.total)} PTS</div></div>` +
+      `<div class="round">${pts(p.round)}</div></div>`).join('');
   }
 
   // ---------- puzzles finished today
@@ -234,7 +278,7 @@
     todayEl.querySelector('.tn').textContent = st.puzzles_today || 0;
   }
 
-  // ---------- fun space card (karaoke / donation / recess / truth): stays up until the host continues
+  // ---------- fun space card (karaoke / pinball / recess / truth): stays up until the host continues
   const funEl = $('fun'), fcEl = funEl.querySelector('.fc');
   let FC = null;                                // recess countdown (the host still has to continue by hand)
   function tickRecess(now) {
@@ -326,7 +370,8 @@
   // ---------- events -> sounds
   const SOUND = { bankrupt: 'bankrupt', lose_turn: 'lose', free_play: 'free', vowel: 'vowel', solve: 'solve',
                   new_puzzle: 'puzzle', miss: 'buzz', timeout: 'timeup', fun: 'fun' };
-  let seenSeq = null, seenSpin = null, animating = false, latest = null;
+  let seenSeq = null, seenSpin = null, animating = false;
+  
 
   function render(st, initial) {
     LANG = st.settings.language || 'en';
@@ -366,7 +411,7 @@
     if (st.spin && st.spin.seq > seenSpin) {
       seenSpin = st.spin.seq;
       animating = true;
-      renderChoices(st, true);      // "SPINNING..." until the wheel stops, then the real options appear
+      renderChoices(st, true);      // "DROPPING..." until the puck lands, then the real options appear
       startSpin(st.spin, () => { animating = false; render(latest, false); });
       return;
     }

@@ -1,4 +1,4 @@
-"""Pure Dare to Spin game logic. No I/O; state is a plain JSON-able dict."""
+"""Pure Dare to Spell game logic. No I/O; state is a plain JSON-able dict."""
 from __future__ import annotations
 
 import copy
@@ -18,13 +18,13 @@ DEFAULT_TURN_SECONDS = 20
 TIMEOUT_GRACE_SECONDS = 2  # breathing room after a timed-out turn before the next player's clock starts
 MAX_TURN_SECONDS = 300
 WAIT_PHASES = ("turn", "consonant", "vowel")  # phases where the host is waiting on the current player
-# "fun" wedges: the host does something (sing, donate, take a break, share a fact), then continues by hand
-FUN_KINDS = ("karaoke", "donation", "recess", "truth")
+# "fun" slots: the host does something (sing, play pinball, take a break, share a fact), then continues by hand
+FUN_KINDS = ("karaoke", "pinball", "recess", "truth")
 RECESS_SECONDS = 120  # the recess break; the host continues by hand even after it runs out
-FUN_ICONS = {"karaoke": "\U0001F3A4", "donation": "\U0001F49D", "recess": "\U0001F3B6", "truth": "\U0001F4A1"}
+FUN_ICONS = {"karaoke": "\U0001F3A4", "pinball": "\U0001F3AF", "recess": "\U0001F3B6", "truth": "\U0001F4A1"}
 FUN_HOST_NOTES = {  # shown to the host on the admin page
     "karaoke": "Sing a song for 30 seconds.",
-    "donation": "Make the $1 donation to charity.",
+    "pinball": "Play 2 minutes of pinball. Continue when you are done.",
     "recess": "2-minute break - play some music. The timer is on screen; continue when it ends.",
     "truth": "Tell a true fact about yourself.",
 }
@@ -32,8 +32,8 @@ ROW_WIDTHS = [12, 14, 14, 12]
 _LAYOUTS = [[1], [1, 2], [1, 2, 3], [0, 1, 2], [0, 1, 2, 3]]
 
 DEFAULT_WEDGE_TEXT = (
-    "900, BANKRUPT, 600, KARAOKE, 500, 650, LOSE, 800, DONATION, 900, BANKRUPT, 550, "
-    "RECESS, 700, FREE, 500, 650, LOSE, 800, TRUTH, 2500, 500, 700, 600"
+    "900, BANKRUPT, 600, KARAOKE, 500, LOSE, 800, PINBALL, 700, FREE, 650, RECESS, "
+    "2500, BANKRUPT, 550, TRUTH"
 )
 
 
@@ -78,20 +78,20 @@ def parse_wedges(spec) -> list[dict]:
             out.append({"type": "free", "label": "FREE PLAY", "value": FREE_PLAY_VALUE})
         elif t.startswith("KARAOKE"):
             out.append({"type": "karaoke", "label": "KARAOKE", "value": 0})
-        elif t.startswith(("DONAT", "DONAC")):
-            out.append({"type": "donation", "label": "DONATION", "value": 0})
+        elif t.startswith("PINBALL"):
+            out.append({"type": "pinball", "label": "PINBALL", "value": 0})
         elif t.startswith(("RECESS", "RECREO")):
             out.append({"type": "recess", "label": "RECESS", "value": 0})
         elif t.startswith(("TRUTH", "VERDAD")):
             out.append({"type": "truth", "label": "TRUTH", "value": 0})
         elif t.isdigit() and int(t) > 0:
-            out.append({"type": "cash", "label": f"${int(t)}", "value": int(t)})
+            out.append({"type": "cash", "label": str(int(t)), "value": int(t)})
         else:
-            raise GameError(f"Unrecognized wheel wedge: '{raw}'")
+            raise GameError(f"Unrecognized plinko slot: '{raw}'")
     if not 4 <= len(out) <= 36:
-        raise GameError("The wheel needs between 4 and 36 wedges")
+        raise GameError("The board needs between 4 and 36 slots")
     if not any(w["type"] == "cash" for w in out):
-        raise GameError("The wheel needs at least one cash wedge")
+        raise GameError("The board needs at least one points slot")
     return out
 
 
@@ -153,16 +153,16 @@ def fresh_state() -> dict:
         "revealed_all": False,
         "hint_visible": False,
         "wedges": parse_wedges(DEFAULT_WEDGE_TEXT),
-        "wedge": None,  # index of the wedge the wheel last landed on
+        "wedge": None,  # index of the plinko slot the puck last landed in
         "free": False,
         "chain": False,  # a consonant just scored: the player may keep calling consonants at the same value
-        "spin": None,  # {seq, index, turns, offset, duration}
+        "spin": None,  # {seq, index, seed, duration}: the puck drop; the display builds its path from the seed
         "spin_seq": 0,
         "spin_ends_at": 0.0,
         "events": [],
         "seq": 0,
         "recess_start": None,  # when the recess countdown began
-        "fun": None,  # which fun space the wheel landed on (only meaningful while phase == "fun")
+        "fun": None,  # which fun space the puck landed on (only meaningful while phase == "fun")
         "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
         "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
         "timer_hold_until": 0.0,  # after a timeout, the next player's clock starts no earlier than this
@@ -261,7 +261,7 @@ class Game:
 
     def _require_not_spinning(self):
         if self.now() < self.s["spin_ends_at"]:
-            raise GameError("The wheel is still spinning")
+            raise GameError("The puck is still dropping")
 
     def _phrase_letters(self) -> set[str]:
         return {c for c in self.s["puzzle"]["phrase"] if is_letter(c)}
@@ -384,12 +384,11 @@ class Game:
         self._snap()
         s = self.s
         s["spin_seq"] += 1
-        duration = round(self.rng.uniform(5.5, 7.5), 2)
+        duration = round(self.rng.uniform(4.5, 6.0), 2)
         s["spin"] = {
             "seq": s["spin_seq"],
             "index": index,
-            "turns": self.rng.randint(4, 6),
-            "offset": round(self.rng.uniform(-0.35, 0.35), 3),
+            "seed": self.rng.randrange(1, 2**31),
             "duration": duration,
         }
         s["spin_ends_at"] = self.now() + duration + 0.6
@@ -425,7 +424,7 @@ class Game:
             self._event("lose_turn")
 
     def fun_done(self):
-        """The host finished the fun space; the same player spins again."""
+        """The host finished the fun space; the same player drops again."""
         if self.s["phase"] != "fun":
             raise GameError("No fun space is waiting")
         self._require_not_spinning()
@@ -441,7 +440,7 @@ class Game:
         if not self._at_menu():
             raise GameError("Finish the current action first")
         if self.player["round"] < VOWEL_COST:
-            raise GameError(f"Not enough money - a vowel costs ${VOWEL_COST}")
+            raise GameError(f"Not enough points - a vowel costs {VOWEL_COST}")
         if not any(c in VOWELS for c in self._hidden_letters()):
             raise GameError("No vowels left in the puzzle")
         self._snap()
@@ -458,7 +457,7 @@ class Game:
         s = self.s
         phase = s["phase"]
         if phase not in ("consonant", "vowel"):
-            raise GameError("Spin the wheel or buy a vowel before guessing a letter")
+            raise GameError("Drop the puck or buy a vowel before guessing a letter")
         if letter in s["used"]:
             raise GameError(f"{letter} was already called")
         is_vowel = letter in VOWELS
@@ -550,8 +549,8 @@ class Game:
         self._say("turn_of", name=self.player["name"])
 
     def _use_builtin_wheel(self):
-        """The wheel is fixed. A saved game from an older wheel gets the current one; if it was in the middle
-        of a spin result on the old wheel, that result no longer means anything, so that player just spins again."""
+        """The board is fixed. A saved game from an older board gets the current one; if it was in the middle
+        of a result on the old board, that result no longer means anything, so that player just drops again."""
         s = self.s
         builtin = parse_wedges(DEFAULT_WEDGE_TEXT)
         if s["wedges"] == builtin:
@@ -656,7 +655,7 @@ class Game:
         """(Re)start the turn timer whenever a new action has put us in a waiting phase.
 
         Idempotent: it only does anything when the action counter, phase, player or timer length changed.
-        The timer starts once the wheel has stopped spinning.
+        The timer starts once the puck has landed.
         """
         s = self.s
         secs = s["settings"]["turn_timer"]

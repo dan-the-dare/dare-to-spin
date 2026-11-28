@@ -12,7 +12,7 @@ import logging.handlers
 from datetime import datetime, timezone
 from pathlib import Path
 
-LOGGER_NAME = "dare_to_spin.game"
+LOGGER_NAME = "dare_to_spell.game"
 MAX_BYTES = 2_000_000
 BACKUPS = 5
 
@@ -58,7 +58,7 @@ def snapshot(game) -> dict:
         "message": s["message"],
     }
     if s.get("spin"):
-        snap["spin"] = {k: s["spin"][k] for k in ("seq", "index", "turns", "offset", "duration")}
+        snap["spin"] = {k: s["spin"][k] for k in ("seq", "index", "seed", "duration")}
     return snap
 
 

@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #stage { position: absolute; left: 0; top: 0; width: 720px; height: 768px; transform-origin: 0 0; overflow: hidden; color: #fff;
   background: radial-gradient(ellipse at 50% 20%, #2150c0 0%, #0f2a78 50%, #060f35 100%); }
 
-/* ---- title: chunky gold wordmark with a little wheel on each side ---- */
+/* ---- title: chunky gold wordmark with a little puck on each side ---- */
 #brand { position: absolute; left: 0; top: 0; width: 720px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 #brand::after { content: ""; position: absolute; left: 90px; right: 90px; bottom: 1px; height: 2px;
   background: linear-gradient(90deg, transparent, #f2c230 25%, #fff3b0 50%, #f2c230 75%, transparent); }
@@ -13,11 +13,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
           drop-shadow(0 3px 0 #8a5200) drop-shadow(0 0 7px rgba(255, 190, 0, .55)); }
 #brand .w1, #brand .w3 { background: linear-gradient(#fffbe0 0%, #ffe066 38%, #ffb800 72%, #f08a00 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #brand .w2 { font-size: 20px; letter-spacing: 2px; color: #fff; }
-#brand .bw { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #f2c230; box-sizing: border-box; position: relative;
-  background: conic-gradient(#e8352f 0 12.5%, #f5c518 0 25%, #2b78e4 0 37.5%, #2fb257 0 50%, #ee7d1a 0 62.5%, #9b4fd6 0 75%, #18b5c9 0 87.5%, #e65c9c 0);
-  box-shadow: 0 2px 4px rgba(0,0,0,.6); animation: bw-spin 12s linear infinite; }
-#brand .bw::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff3b0; }
-@keyframes bw-spin { to { transform: rotate(360deg); } }
+#brand .bw { width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid #7a4a00;
+  background: radial-gradient(circle at 35% 35%, #fffbe0 0%, #ffd23a 55%, #e0a010 100%); box-shadow: 0 2px 4px rgba(0,0,0,.6);
+  animation: bw-bob 1.6s ease-in-out infinite alternate; }
+#brand .bw:last-child { animation-delay: -.8s; }
+@keyframes bw-bob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
 
 /* ---- board ---- */
 #board { position: absolute; left: 15px; top: 36px; width: 690px; height: 282px; box-sizing: border-box;
@@ -62,8 +62,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 #hint { font-size: 17px; color: #cfe0ff; line-height: 1.05; }
 #hint:empty { display: none; }
 
-/* ---- wheel: zoomed in on its top ~40% (drawn at 552x440, shown at 276x220) ---- */
-#wheel { position: absolute; left: 1px; top: 440px; width: 276px; height: 220px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+/* ---- plinko board: drawn at 544x608, shown at 272x304 in the left column ---- */
+#plinko { position: absolute; left: 4px; top: 386px; width: 272px; height: 304px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
 
 /* ---- right column: players, letters, options, timer, message (x 280..710, y 384..690) ---- */
 #players { position: absolute; left: 280px; top: 384px; width: 430px; height: 134px; display: grid; grid-template-columns: 1fr;
@@ -84,7 +84,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
 .pl .round { text-align: right; font: 900 25px/1 "Arial Black", sans-serif; text-shadow: 0 2px 0 rgba(0,0,0,.35); white-space: nowrap; }
 
 /* available letters. Four clearly different looks:
-     white tile  = consonant still in play      orange tile = vowel still in play (costs $250)
+     white tile  = consonant still in play      orange tile = vowel still in play (costs 250 points)
      green glow  = you can call this one now    grey tile   = in play, but can't be called right now
      dashed empty = already called */
 #letters { position: absolute; left: 280px; top: 522px; width: 430px; height: 75px; display: grid;
