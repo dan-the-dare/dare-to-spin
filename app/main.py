@@ -128,7 +128,7 @@ def create_app(data_dir: Path | str | None = None) -> FastAPI:
         args = dict(body)
         try:
             if kind == "new_puzzle":
-                puzzle = store.pick(body.get("id"), bool(body.get("random")), game.s["settings"]["language"])
+                puzzle = store.pick(body.get("id"), bool(body.get("random")))
                 game.new_puzzle(puzzle)
                 store.mark_used(puzzle["id"])
             elif kind in ACTIONS:

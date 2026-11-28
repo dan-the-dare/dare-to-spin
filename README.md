@@ -69,14 +69,16 @@ empty dashed slots, letters you can call right now glowing green, others greyed 
 VOWEL (250) and SOLVE, with unavailable ones crossed out (for example a vowel when they can't afford one). After
 a drop it says what to call next, such as "CALL A CONSONANT - 900 PTS EACH".
 
-**Languages:** pick *Game language* under *Language, sound & timer*: **English**, **Español** or
-**Spanglish**. Spanglish shows every on-screen text twice (English on top, Spanish below): messages, the player's
-options, plinko slots, the category, "BANK / BANCO" and the sound prompt. When you show the hint it also says
-whether the puzzle is an **ENGLISH PUZZLE / ACERTIJO EN INGLÉS** or a **SPANISH PUZZLE / ACERTIJO EN ESPAÑOL**
-(the *Show hint* button works even if a puzzle has no hint text). *Next/Random puzzle* only picks puzzles in the
-chosen language (Spanglish picks from both). The host controls stay in English. Player names, puzzle text and
-hints are shown exactly as typed; the category is translated when it's one of the built-in names
-(Phrase/Frase, Title/Título, …).
+**Languages:** the game is always **Spanglish**: every on-screen text appears twice (English on top, Spanish
+below): messages, the player's options, plinko slots, the category, "BANK / BANCO" and the sound prompt. Under
+the category it always says whether the puzzle is an **ENGLISH PUZZLE / ACERTIJO EN INGLÉS** or a **SPANISH PUZZLE /
+ACERTIJO EN ESPAÑOL**. *Next/Random puzzle* picks from both languages. The host controls stay in English. Player
+names, puzzle text and hints are shown exactly as typed; the category is translated when it's one of the built-in
+names (Phrase/Frase, Title/Título, …).
+
+**Volunteers:** a new game starts on a "WHO WANTS TO PLAY? / ¿QUIÉN QUIERE JUGAR?" card that says what the game is,
+how to join (in English and Spanish) and how many more volunteers are needed. Add each volunteer on the admin
+page; after the 3rd the card goes away. You can also start a puzzle early with fewer players.
 
 **Turn timer:** while the host is waiting on a player (to choose spin / vowel / solve, or to call a letter),
 a countdown bar runs on the display (default **20 seconds**, starts when the puck lands). When it hits zero
@@ -84,7 +86,7 @@ the display plays one soft two-note chime and the turn **passes automatically** 
 starts 2 seconds later (no money is
 lost, and a pending vowel purchase isn't charged). *Undo* reverses an automatic pass. If a whole round of turns
 passes with nobody acting, the timer pauses so a host who stepped away isn't nagged; any action resumes it.
-Change the length (0 = off) under *Language, sound & timer* in the admin page.
+Change the length (0 = off) under *Sound & timer* in the admin page.
 For a sidebar, press **⏸ Pause timer** in the Turn card (it becomes **▶ Resume timer**). The countdown freezes
 on the display (grey bar with ⏸), nobody times out, and any turns that start meanwhile stay frozen at full time.
 Resuming continues from exactly where it stopped. The display's top-right corner shows how many puzzles have been

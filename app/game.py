@@ -17,6 +17,7 @@ FREE_PLAY_VALUE = 500
 DEFAULT_TURN_SECONDS = 20
 TIMEOUT_GRACE_SECONDS = 2  # breathing room after a timed-out turn before the next player's clock starts
 MAX_TURN_SECONDS = 300
+SIGNUP_PLAYERS = 3  # volunteers needed before the first game
 WAIT_PHASES = ("turn", "consonant", "vowel")  # phases where the host is waiting on the current player
 # "fun" slots: the host does something (sing, play pinball, take a break, share a fact), then continues by hand
 FUN_KINDS = ("karaoke", "pinball", "recess", "truth")
@@ -137,7 +138,6 @@ def default_settings() -> dict:
     return {
         "volume": 0.7,
         "muted": False,
-        "language": "en",  # en | es | spanglish (on-screen text; Spanglish shows both)
         "turn_timer": DEFAULT_TURN_SECONDS,  # seconds a player gets to act; 0 = no timer
     }
 
@@ -146,7 +146,7 @@ def fresh_state() -> dict:
     return {
         "players": [],
         "turn": 0,
-        "phase": "idle",  # idle | turn | consonant | vowel | solving | round_over
+        "phase": "signup",  # signup (first game, waiting for volunteers) | idle | turn | consonant | vowel | solving | round_over
         "round": 0,
         "puzzle": None,  # {id, category, hint, lang, phrase, grid}
         "used": [],
@@ -170,8 +170,8 @@ def fresh_state() -> dict:
         "timer_frozen_left": None,  # seconds that were left when it was paused
         "today": {"date": "", "n": 0},  # puzzles finished on `date` (the computer's local date)
         "timer_start": None,  # server time the current turn timer started (None = no timer running)
-        "message": i18n.t("start", "en"),
-        "msg": [["start", {}]],  # the message as (key, args) parts, so it can be re-rendered when the language changes
+        "message": i18n.t("signup_msg", "spanglish"),
+        "msg": [["signup_msg", {}]],  # the message as (key, args) parts, so it can be re-rendered when the language changes
         "settings": default_settings(),
     }
 
@@ -182,11 +182,14 @@ class Game:
         if state:
             settings = {**default_settings(), **state.get("settings", {})}
             settings.pop("camera", None)  # old saves: the game no longer shows a camera
+            settings.pop("language", None)  # old saves: the game is always Spanglish now
             self.s.update(state)
             self.s["settings"] = settings
             if "msg" not in state:
                 self.s["msg"] = None  # older save: keep its rendered message text
             self._use_builtin_wheel()
+            if self.s["phase"] == "idle" and not self.s["round"] and len(self.s["players"]) < SIGNUP_PLAYERS:
+                self.s["phase"] = "signup"  # an old save that never got going
             self._park_if_no_players()  # a save that was left with a live puzzle and nobody playing
         self.rng = rng or random.Random()
         self.now = time.time
@@ -209,7 +212,7 @@ class Game:
 
     @property
     def lang(self) -> str:
-        return i18n.norm_lang(self.s["settings"].get("language"))
+        return "spanglish"  # always both languages
 
     def _rerender(self):
         if self.s["msg"]:
@@ -256,8 +259,8 @@ class Game:
             raise GameError("No such player")
 
     def _require_puzzle_live(self):
-        if self.s["phase"] in ("idle", "round_over"):
-            raise GameError("Start a puzzle first" if self.s["phase"] == "idle" else "Round is over - start a new puzzle")
+        if self.s["phase"] in ("signup", "idle", "round_over"):
+            raise GameError("Start a puzzle first" if self.s["phase"] != "round_over" else "Round is over - start a new puzzle")
 
     def _require_not_spinning(self):
         if self.now() < self.s["spin_ends_at"]:
@@ -276,6 +279,12 @@ class Game:
         name = name.strip()[:16] or f"Player {len(self.s['players']) + 1}"
         self._snap()
         self.s["players"].append({"name": name, "round": 0, "total": 0})
+        if self.s["phase"] == "signup":
+            if len(self.s["players"]) >= SIGNUP_PLAYERS:
+                self.s["phase"] = "idle"
+                self._say("start")
+            else:
+                self._say("signup_left", n=SIGNUP_PLAYERS - len(self.s["players"]))
 
     def remove_player(self, index: int):
         self._check_idx(index)
@@ -290,7 +299,7 @@ class Game:
     def _park_if_no_players(self):
         """Nobody left to take a turn: stop the live puzzle (add a player and start a new one to carry on)."""
         s = self.s
-        if not s["players"] and s["phase"] not in ("idle", "round_over"):
+        if not s["players"] and s["phase"] not in ("signup", "idle", "round_over"):
             s["phase"], s["fun"], s["free"], s["wedge"], s["turn"] = "idle", None, False, None, 0
             s["timer_start"] = None
             self._say("no_players")
@@ -569,13 +578,8 @@ class Game:
     def sfx(self, name: str):
         self._event("sfx", name=str(name))
 
-    def set_settings(self, volume=None, muted=None, turn_timer=None, language=None):
+    def set_settings(self, volume=None, muted=None, turn_timer=None):
         st = self.s["settings"]
-        if language is not None:
-            if language not in i18n.LANGS:
-                raise GameError("Language must be en, es or spanglish")
-            st["language"] = language
-            self._rerender()
         if turn_timer is not None:
             try:
                 st["turn_timer"] = max(0, min(MAX_TURN_SECONDS, int(turn_timer)))
@@ -614,6 +618,8 @@ class Game:
         def info(i, label):
             return {"id": i, "label": label, "state": "info"}
 
+        if phase == "signup":
+            return {"who": None, "turn": None, "options": [info("wait", i18n.t("c_signup", lang))]}
         if phase == "idle":
             return {"who": None, "turn": None, "options": [info("wait", i18n.t("c_wait", lang))]}
         if phase == "round_over":
@@ -771,7 +777,8 @@ class Game:
             "puzzle_id": p["id"] if p else None,
             "category": i18n.category_label(p["category"], self.lang) if p else "",
             "hint": p["hint"] if p and s["hint_visible"] else "",
-            "hint_tag": i18n.hint_tag(p.get("lang", "en"), self.lang) if p and s["hint_visible"] else "",
+            "hint_tag": i18n.hint_tag(p.get("lang", "en"), self.lang) if p else "",
+            "signup": self._signup_view() if s["phase"] == "signup" else None,
             "board": self._board(),
             "used": s["used"],
             "wedges": [{"label": i18n.wedge_label(w, self.lang), "type": w["type"]} for w in s["wedges"]],
@@ -788,6 +795,13 @@ class Game:
             "timer_frozen": s["timer_frozen"],
             "puzzles_today": self.puzzles_today(),
         }
+
+    def _signup_view(self):
+        """The 'we need volunteers' card shown before the first game."""
+        left = max(0, SIGNUP_PLAYERS - len(self.s["players"]))
+        return {"need": SIGNUP_PLAYERS, "left": left,
+                "title": i18n.t("su_title", self.lang), "what": i18n.t("su_what", self.lang),
+                "how": i18n.t("su_how", self.lang), "count": i18n.t("su_count", self.lang, n=left)}
 
     def _fun_view(self):
         """The big on-screen card shown while a fun space is waiting for the host."""

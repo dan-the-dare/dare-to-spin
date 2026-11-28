@@ -27,15 +27,15 @@
     const s = S, p = s.players[s.turn], spinning = Date.now() < spinUntil;
     const wedge = s.wedge != null ? s.wedges[s.wedge] : null;
     const cashWedge = wedge && s.phase === 'consonant';
-    const label = { idle: 'Add players, then start a puzzle', turn: 'DROP the puck, buy a vowel, or solve',
+    const label = { signup: 'Waiting for 3 volunteers - add each player as they join', idle: 'Add players, then start a puzzle', turn: 'DROP the puck, buy a vowel, or solve',
       consonant: (s.chain ? (s.free ? 'Correct! Call another letter' : `Correct! ${wedge ? wedge.label : ''} - call another consonant`) + ', or drop / buy a vowel / solve' : s.free ? 'FREE PLAY: call any letter' : `${wedge ? wedge.label : ''} - call a consonant`),
       vowel: 'Call a vowel', solving: 'Judge the solution', fun: 'FUN SPACE - do it, then continue',
       round_over: 'Round over - next puzzle?' }[s.phase];
-    $('turnline').textContent = (p && s.phase !== 'idle' ? `${p.name}: ` : '') + (spinning ? 'puck dropping…' : label);
+    $('turnline').textContent = (p && s.phase !== 'idle' && s.phase !== 'signup' ? `${p.name}: ` : '') + (spinning ? 'puck dropping…' : label);
     $('hintline').textContent = s.puzzle_id ? `${s.category}${s.full_hint ? ' - hint: ' + s.full_hint : ''}` : '';
     $('answer').textContent = s.phrase || '';
 
-    const live = s.phase !== 'idle' && s.phase !== 'round_over';
+    const live = !['signup', 'idle', 'round_over'].includes(s.phase);
     const inTurn = (s.phase === 'turn' || (s.phase === 'consonant' && s.chain)) && !spinning;
     $('b-spin').disabled = !inTurn;
     $('b-vowel').disabled = !inTurn || !p || p.round < s.vowel_cost;
@@ -50,15 +50,14 @@
     $('b-pausetimer').textContent = s.timer_frozen ? '▶ Resume timer' : '⏸ Pause timer';
     $('b-pausetimer').disabled = !s.settings.turn_timer;
     $('b-undo').disabled = !s.can_undo;
-    // in Spanglish the hint line also says which language the puzzle is in, so it is worth showing even with no hint text
-    $('b-showhint').disabled = !s.puzzle_id || (!s.full_hint && s.settings.language !== 'spanglish');
+    $('b-showhint').disabled = !s.puzzle_id || !s.full_hint;
     $('b-showhint').textContent = s.hint_visible ? 'Hide hint on screen' : 'Show hint on screen';
     $('b-reveal').disabled = !live;
 
     // keypad
     const phrase = s.phrase || '';
     const canGuess = (s.phase === 'consonant' || s.phase === 'vowel') && !spinning;
-    $('keypad').innerHTML = [...s.letters].filter((l) => l !== 'Ñ' || s.settings.language !== 'en').map((l) => {
+    $('keypad').innerHTML = [...s.letters].map((l) => {
       const used = s.used.includes(l), isV = VOWELS.includes(l);
       const ok = canGuess && !used && (s.phase === 'vowel' ? isV : (s.free || !isV));
       return `<button data-l="${l}" class="${isV ? 'vowel ' : ''}${used ? 'used ' : ''}${used && phrase.includes(l) ? 'hit' : ''}" ${ok ? '' : 'disabled'}>${l}</button>`;
@@ -90,7 +89,6 @@
     // settings (don't clobber what's being edited)
     const set = (el, fn) => { if (document.activeElement !== el) fn(el); };
     set($('volume'), (e) => (e.value = s.settings.volume));
-    set($('language'), (e) => (e.value = s.settings.language));
     set($('turntimer'), (e) => (e.value = s.settings.turn_timer));
     $('muted').checked = s.settings.muted;
   }
@@ -198,7 +196,6 @@
 
   // settings
   $('volume').oninput = () => act('set_settings', { volume: +$('volume').value });
-  $('language').onchange = () => act('set_settings', { language: $('language').value });
   $('turntimer').onchange = () => act('set_settings', { turn_timer: $('turntimer').value === '' ? 20 : +$('turntimer').value });
   $('muted').onchange = () => act('set_settings', { muted: $('muted').checked });
   $('b-sfx').onclick = () => act('sfx', { name: $('sfxsel').value });

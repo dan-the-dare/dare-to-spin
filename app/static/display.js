@@ -13,13 +13,12 @@
   }
   addEventListener('resize', fit); fit();
 
-  // ---------- language (en | es | spanglish). The server sends game text already translated; these are the page's own words.
+  // ---------- language: always Spanglish (both languages, English first). The server sends game text already combined; these are the page's own words.
   const UI = {
     today: ['PUZZLES TODAY', 'ACERTIJOS HOY'], bank: ['BANK', 'BANCO'], spinning: ['DROPPING...', 'CAYENDO...'], time: ['TIME!', '¡TIEMPO!'],
     gate: ['Click anywhere to enable sound', 'Haz clic para activar el sonido'],
   };
-  let LANG = 'en';
-  const tr = (key, sep) => (LANG === 'es' ? UI[key][1] : LANG === 'spanglish' ? UI[key][0] + sep + UI[key][1] : UI[key][0]);
+  const tr = (key, sep) => UI[key][0] + sep + UI[key][1];
 
   // ---------- audio gate (browsers block autoplay until the page is clicked once)
   const gate = $('gate');
@@ -266,7 +265,7 @@
     const el = $('players');
     el.className = st.players.length > 3 ? 'two' : '';
     el.innerHTML = st.players.map((p, i) =>
-      `<div class="pl c${i % 6}${i === st.turn && st.phase !== 'idle' && st.phase !== 'round_over' ? ' active' : ''}">` +
+      `<div class="pl c${i % 6}${i === st.turn && !['signup', 'idle', 'round_over'].includes(st.phase) ? ' active' : ''}">` +
       `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">${tr('bank', ' / ')} ${pts(p.total)} PTS</div></div>` +
       `<div class="round">${pts(p.round)}</div></div>`).join('');
   }
@@ -276,6 +275,19 @@
   function renderToday(st) {
     todayEl.querySelector('.tl').textContent = tr('today', '\n');
     todayEl.querySelector('.tn').textContent = st.puzzles_today || 0;
+  }
+
+  // ---------- volunteer card (before the first game): what it is, how to join, how many more we need
+  const suEl = $('signup');
+  function renderSignup(st) {
+    const f = st.signup;
+    suEl.classList.toggle('on', !!f);
+    if (!f) return;
+    const two = (t) => esc(t).replace(/\n/g, '<br>');
+    suEl.querySelector('.st').innerHTML = two(f.title);
+    suEl.querySelector('.sw').innerHTML = two(f.what);
+    suEl.querySelector('.sh').innerHTML = two(f.how);
+    suEl.querySelector('.sc').innerHTML = two(f.count);
   }
 
   // ---------- fun space card (karaoke / pinball / recess / truth): stays up until the host continues
@@ -316,7 +328,7 @@
       `<div class="lt${VOWELS.includes(l) ? ' v' : ''}" data-l="${l}">${l}</div>`).join('');
   }
   function renderLetters(st) {
-    buildLetters(LANG !== 'en');
+    buildLetters(true);
     // while a letter is being called: glow the ones that can be picked, grey out the rest that are still in play
     const calling = st.phase === 'consonant' || st.phase === 'vowel';
     lettersEl.querySelectorAll('.lt').forEach((e) => {
@@ -333,7 +345,7 @@
     const c = st.choices;
     const chips = spinning ? [{ label: tr('spinning', '\n'), state: 'info' }] : c.options;
     const many = !spinning && chips.length >= 3 && chips[0].id === 'consonant';   // after a hit: keep guessing + vowel + solve
-    $('choices').className = (LANG === 'spanglish' ? 'bi' : '') + (many ? ' many' : '');
+    $('choices').className = 'bi' + (many ? ' many' : '');
     $('choices').innerHTML =
       (c.who ? `<div class="who c${c.turn % 6}">${esc(c.who)}</div>` : '') +
       chips.map((o) => `<div class="chip ${o.state}${o.id ? ' o-' + o.id : ''}">${esc(o.label)}</div>`).join('');
@@ -374,9 +386,7 @@
   
 
   function render(st, initial) {
-    LANG = st.settings.language || 'en';
-    document.documentElement.lang = LANG === 'es' ? 'es' : 'en';
-    stage.classList.toggle('bi', LANG === 'spanglish');
+    renderSignup(st);
     checkGate();
     const events = st.events.filter((e) => seenSeq !== null && e.seq > seenSeq && !initial);
     seenSeq = st.events.length ? st.events[st.events.length - 1].seq : (seenSeq || 0);
@@ -425,6 +435,8 @@
     ws.onclose = () => { seenSpin = null; setTimeout(connect, 1000); };
   }
 
+  stage.classList.add('bi');
+  document.documentElement.lang = 'en';
   buildBoard([], false);
   requestAnimationFrame(frame);
   connect();

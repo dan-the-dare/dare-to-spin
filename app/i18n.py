@@ -1,6 +1,6 @@
 """English / Spanish / Spanglish text for everything the game says on screen.
 
-Languages: "en", "es", or "spanglish" (English and Spanish together, English first, separated by a newline).
+The game always shows "spanglish": English and Spanish together, English first, separated by a newline.
 Templates use str.format; names and numbers are passed in as arguments and are never translated.
 """
 from __future__ import annotations
@@ -13,6 +13,14 @@ SEP = "\n"
 
 # key -> (English, Spanish)
 TEXT = {
+    "signup_msg": ("We need 3 volunteers to play!", "¡Necesitamos 3 voluntarios para jugar!"),
+    "signup_left": ("{n} more volunteer(s) needed", "Faltan {n} voluntario(s)"),
+    "c_signup": ("WAITING FOR VOLUNTEERS", "ESPERANDO VOLUNTARIOS"),
+    "su_title": ("WHO WANTS TO PLAY?", "¿QUIÉN QUIERE JUGAR?"),
+    "su_what": ("Drop the puck, call letters, solve the puzzle. Puzzles come in English and Spanish!",
+                "Suelta la ficha, di letras y resuelve el acertijo. ¡Hay acertijos en inglés y en español!"),
+    "su_how": ("Want to play? Say so in the chat!", "¿Quieres jugar? ¡Dilo en el chat!"),
+    "su_count": ("{n} more needed", "Faltan {n}"),
     "start": ("Add players and start a puzzle", "Añade jugadores y empieza un acertijo"),
     "turn_of": ("{name}'s turn", "Turno de {name}"),
     "spin_prompt": ("{name}, drop the puck!", "¡{name}, suelta la ficha!"),
@@ -88,10 +96,6 @@ for _en, _es in CATEGORIES:
     _CAT[_es.casefold()] = (_en, _es)
 
 
-def norm_lang(lang) -> str:
-    return lang if lang in LANGS else "en"
-
-
 def norm_puzzle_lang(value) -> str:
     """'en' / 'es' from loose input like 'Spanish', 'español', 'ES'. Raises ValueError otherwise."""
     v = unicodedata.normalize("NFD", str(value or "en").strip().lower())[:2]
@@ -134,7 +138,5 @@ def category_label(category: str, lang: str) -> str:
 
 
 def hint_tag(puzzle_lang: str, lang: str) -> str:
-    """'ENGLISH PUZZLE / ACERTIJO EN INGLÉS' - only shown in Spanglish mode."""
-    if lang != "spanglish":
-        return ""
+    """'ENGLISH PUZZLE / ACERTIJO EN INGLÉS'."""
     return t("tag_es" if puzzle_lang == "es" else "tag_en", lang)

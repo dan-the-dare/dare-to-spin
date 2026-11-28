@@ -200,7 +200,7 @@ def post(client, **body):
 def test_api_flow_and_websocket_push(client):
     with client.websocket_connect("/ws?role=display") as ws:
         first = ws.receive_json()
-        assert first["phase"] == "idle"
+        assert first["phase"] == "signup"
         assert post(client, type="add_player", name="Ann").status_code == 200
         assert ws.receive_json()["players"][0]["name"] == "Ann"
         assert post(client, type="new_puzzle").status_code == 200
@@ -517,40 +517,25 @@ def test_options_for_consonant_vowel_free_play_and_solving():
     g = make_game()
     spin(g, 1)
     who, states, labels = opts(g)
-    assert states == {"consonant": "info"} and labels == ["CALL A CONSONANT - 1000 PTS EACH"]
+    assert states == {"consonant": "info"} and labels == ["CALL A CONSONANT - 1000 PTS EACH\nDI UNA CONSONANTE - 1000 PTS C/U"]
     assert g.public_state()["free"] is False
     g.guess("L")
     g.buy_vowel()
-    assert opts(g)[2] == [f"CALL A VOWEL ({VOWEL_COST} PTS)"]
+    assert opts(g)[2] == [f"CALL A VOWEL ({VOWEL_COST} PTS)\nDI UNA VOCAL ({VOWEL_COST} PTS)"]
     g.guess("O")
     g.solve_start()
-    assert opts(g)[2] == ["SOLVE THE PUZZLE!"]
+    assert opts(g)[2] == ["SOLVE THE PUZZLE!\n¡RESUELVE EL ACERTIJO!"]
     g.cancel()
     spin(g, 4)  # FREE PLAY
-    assert opts(g)[2] == ["ANY LETTER - FREE PLAY!"] and g.public_state()["free"] is True
+    assert opts(g)[2] == ["ANY LETTER - FREE PLAY!\n¡CUALQUIER LETRA - JUEGO LIBRE!"] and g.public_state()["free"] is True
 
 
 # ------------------------------------------------------------ languages
-def test_default_language_is_english():
+def test_always_spanglish_with_no_language_setting():
     g = make_game()
-    assert g.s["settings"]["language"] == "en"
-    assert g.public_state()["message"] == "Ann, drop the puck!"
-
-
-def test_spanish_messages_and_options():
-    g = make_game()
-    g.set_settings(language="es")
-    assert g.public_state()["message"] == "¡Ann, suelta la ficha!"  # re-rendered on the switch
-    assert g.choices()["options"][0]["label"] == "SOLTAR"
-    spin(g, 0)
-    assert g.s["message"] == "Ann: 500 pts - elige una consonante"
-    assert g.choices()["options"][0]["label"] == "DI UNA CONSONANTE - 500 PTS C/U"
-    assert {w["label"] for w in g.public_state()["wedges"]} >= {"BANCARROTA", "PIERDE TURNO", "JUEGO LIBRE"}
-
-
-def test_spanglish_shows_both_languages_everywhere():
-    g = make_game()
-    g.set_settings(language="spanglish")
+    assert "language" not in g.s["settings"]
+    with pytest.raises(TypeError):
+        g.set_settings(language="es")
     st = g.public_state()
     assert st["message"] == "Ann, drop the puck!\n¡Ann, suelta la ficha!"
     assert st["choices"]["options"][0]["label"].split("\n") == ["DROP", "SOLTAR"]
@@ -565,7 +550,6 @@ def test_spanglish_shows_both_languages_everywhere():
 
 def test_suffix_parts_stay_in_one_language_per_line():
     g = make_game(phrase="BC", players=("Ann",))
-    g.set_settings(language="spanglish")
     spin(g, 0)
     g.guess("B")
     spin(g, 0)
@@ -573,20 +557,59 @@ def test_suffix_parts_stay_in_one_language_per_line():
     assert g.s["message"].endswith(" - the board is full, solve it!\n¡1 C! Ann gana 500 pts - ¡el tablero está lleno, resuélvelo!")
 
 
-def test_hint_tag_only_in_spanglish_and_names_the_puzzle_language():
+def test_hint_tag_always_names_the_puzzle_language():
     g = make_game()
     g.new_puzzle({"id": "e", "category": "Frase", "phrase": "PAN COMIDO", "hint": "Algo fácil", "lang": "es"})
-    g.show_hint()
-    assert g.public_state()["hint_tag"] == ""
-    g.set_settings(language="spanglish")
     st = g.public_state()
-    assert st["hint_tag"] == "SPANISH PUZZLE\nACERTIJO EN ESPAÑOL" and st["hint"] == "Algo fácil"
-    assert st["category"] == "Phrase\nFrase"
-    g.new_puzzle({"id": "f", "category": "Phrase", "phrase": "BREAK THE ICE"})
+    assert st["hint_tag"] == "SPANISH PUZZLE\nACERTIJO EN ESPAÑOL" and st["hint"] == ""  # the tag shows before the hint does
     g.show_hint()
+    assert g.public_state()["hint"] == "Algo fácil"
+    assert g.public_state()["category"] == "Phrase\nFrase"
+    g.new_puzzle({"id": "f", "category": "Phrase", "phrase": "BREAK THE ICE"})
     assert g.public_state()["hint_tag"] == "ENGLISH PUZZLE\nACERTIJO EN INGLÉS"
-    g.show_hint(False)
-    assert g.public_state()["hint_tag"] == ""
+
+
+def test_signup_waits_for_three_volunteers():
+    g = Game(rng=random.Random(1))
+    st = g.public_state()
+    assert st["phase"] == "signup" and st["signup"]["left"] == 3 and "\n" in st["signup"]["how"]
+    assert "WAITING FOR VOLUNTEERS" in st["choices"]["options"][0]["label"]
+    with pytest.raises(GameError):
+        g.reveal_all()
+    g.add_player("Ann")
+    assert g.public_state()["signup"]["left"] == 2 and "2 more" in g.s["message"]
+    g.add_player("Bob")
+    g.add_player("Cy")
+    st = g.public_state()
+    assert st["phase"] == "idle" and st["signup"] is None
+    g.add_player("Di")
+    assert g.s["phase"] == "idle"
+
+
+def test_signup_can_be_skipped_by_starting_with_fewer_players():
+    g = Game(rng=random.Random(1))
+    g.add_player("Ann")
+    g.new_puzzle({"id": "x", "category": "Phrase", "phrase": "HI"})
+    assert g.s["phase"] == "turn" and g.public_state()["signup"] is None
+
+
+def test_old_save_without_msg_keeps_its_message():
+    g = Game({"message": "old text", "settings": {"language": "es"}})
+    assert g.public_state()["message"] == "old text"
+    assert "language" not in g.s["settings"]
+
+
+def test_puzzle_picking_uses_both_languages(tmp_path):
+    st = Store(tmp_path)
+    langs = set()
+    while True:
+        try:
+            p = st.pick()
+        except ValueError:
+            break
+        langs.add(p["lang"])
+        st.mark_used(p["id"])
+    assert langs == {"en", "es"}
 
 
 def test_spanish_letters_accents_and_enye():
@@ -602,31 +625,6 @@ def test_spanish_letters_accents_and_enye():
     assert "N" in g.s["used"]
 
 
-def test_bad_language_rejected():
-    g = make_game()
-    with pytest.raises(GameError):
-        g.set_settings(language="klingon")
-
-
-def test_old_save_without_msg_keeps_its_message():
-    g = Game({"message": "old text", "settings": {}})
-    assert g.public_state()["message"] == "old text"
-    g.set_settings(language="es")
-    assert g.public_state()["message"] == "old text"
-
-
-def test_puzzle_picking_follows_language(tmp_path):
-    st = Store(tmp_path)
-    assert st.pick(language="es")["lang"] == "es"
-    assert st.pick(language="en")["lang"] == "en"
-    for p in st.puzzles:
-        if p["lang"] == "es":
-            p["used"] = True
-    with pytest.raises(ValueError, match="Spanish"):
-        st.pick(language="es")
-    assert st.pick(language="spanglish")["lang"] == "en"
-
-
 def test_bulk_add_language_column(tmp_path):
     st = Store(tmp_path)
     st.puzzles = []
@@ -639,13 +637,11 @@ def test_bulk_add_language_column(tmp_path):
     assert st.puzzles[0]["lang"] == "es"
 
 
-def test_language_over_the_api(tmp_path):
+def test_spanish_puzzles_over_the_api(tmp_path):
     client = TestClient(create_app(tmp_path))
-    assert client.post("/api/action", json={"type": "set_settings", "language": "es"}).status_code == 200
-    assert client.post("/api/action", json={"type": "set_settings", "language": "xx"}).status_code == 400
-    assert client.get("/api/state").json()["settings"]["language"] == "es"
     client.post("/api/action", json={"type": "add_player", "name": "Ana"})
-    assert client.post("/api/action", json={"type": "new_puzzle", "random": True}).status_code == 200
+    es_id = next(p["id"] for p in client.get("/api/state").json()["puzzles"] if p["lang"] == "es")
+    assert client.post("/api/action", json={"type": "new_puzzle", "id": es_id}).status_code == 200
     assert client.get("/api/state").json()["puzzle_lang"] == "es"
     assert "| es" in client.get("/api/puzzles/export").json()["text"]
 
@@ -746,7 +742,8 @@ def test_each_fun_space_has_its_own_card():
         g.s["phase"] = "turn"
         spin(g, idx)
         seen[g.public_state()["fun"]["kind"]] = g.public_state()["fun"]["title"]
-    assert seen == {"karaoke": "KARAOKE!", "pinball": "PINBALL!", "recess": "RECESS!", "truth": "TRUTH!"}
+    assert seen == {"karaoke": "KARAOKE!\n¡KARAOKE!", "pinball": "PINBALL!\n¡PINBALL!", "recess": "RECESS!\n¡RECREO!",
+                    "truth": "TRUTH!\n¡VERDAD!"}
     assert g.admin_state()["fun_note"] == "Tell a true fact about yourself."
 
 
@@ -781,17 +778,14 @@ def test_undo_around_fun_spaces():
     assert g.s["phase"] == "turn" and g.public_state()["fun"] is None
 
 
-def test_fun_space_options_panel_and_other_languages():
+def test_fun_space_options_panel_and_both_languages():
     g = fun_game()
     spin(g, 3)  # RECESS
     c = g.public_state()["choices"]
     assert c["who"] == "Ann" and c["options"][0]["state"] == "info" and "WAITING FOR THE HOST" in c["options"][0]["label"]
-    g.set_settings(language="es")
     pub = g.public_state()
-    assert pub["fun"]["title"] == "¡RECREO!" and "CAYÓ EN" in pub["fun"]["who"]
-    assert [w["label"] for w in pub["wedges"]][1:5] == ["KARAOKE", "PINBALL", "RECREO", "VERDAD"]
-    g.set_settings(language="spanglish")
-    assert "\n" in g.public_state()["fun"]["title"]  # both languages, one per line
+    assert pub["fun"]["title"] == "RECESS!\n¡RECREO!" and "CAYÓ EN" in pub["fun"]["who"]
+    assert [w["label"] for w in pub["wedges"]][1:5] == ["KARAOKE", "PINBALL", "RECESS\nRECREO", "TRUTH\nVERDAD"]
 
 
 def test_set_turn_cancels_a_waiting_fun_space():
@@ -1063,7 +1057,7 @@ def test_correct_consonant_lets_the_player_keep_guessing_at_the_same_value():
     assert g.player["name"] == "Ann" and g.s["phase"] == "consonant"
     g.guess("W")  # 1 W at the same $1000, no new spin
     assert g.player["round"] == 4000 and g.s["phase"] == "consonant" and g.player["name"] == "Ann"
-    assert g.public_state()["choices"]["options"][0]["label"] == "CONSONANT 1000 PTS"
+    assert g.public_state()["choices"]["options"][0]["label"] == "CONSONANT 1000 PTS\nCONSONANTE 1000 PTS"
 
 
 def test_a_wrong_consonant_ends_the_streak_and_passes_the_turn():

@@ -141,15 +141,13 @@ class Store:
             p["used"] = False
         self._save()
 
-    def pick(self, pid: str | None = None, random_pick: bool = False, language: str = "spanglish") -> dict:
-        """Next puzzle. In English or Spanish mode only puzzles in that language; Spanglish mode uses both."""
+    def pick(self, pid: str | None = None, random_pick: bool = False) -> dict:
+        """Next unused puzzle, in either language (or the one asked for by id)."""
         if pid:
             return self.get(pid)
-        unused = [p for p in self.puzzles if not p["used"] and language in ("spanglish", p.get("lang", "en"))]
+        unused = [p for p in self.puzzles if not p["used"]]
         if not unused:
-            raise ValueError("No unused puzzles left"
-                             + ("" if language == "spanglish" else f" in {'English' if language == 'en' else 'Spanish'}")
-                             + " - add more or reset the used flags")
+            raise ValueError("No unused puzzles left - add more or reset the used flags")
         return random.choice(unused) if random_pick else unused[0]
 
     def mark_used(self, pid: str):
