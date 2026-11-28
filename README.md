@@ -70,7 +70,7 @@ VOWEL (250) and SOLVE, with unavailable ones crossed out (for example a vowel wh
 a drop it says what to call next, such as "CALL A CONSONANT - 900 PTS EACH".
 
 **Languages:** the game is always **Spanglish**: every on-screen text appears twice (English on top, Spanish
-below): messages, the player's options, plinko slots, the category, "BANK / BANCO" and the sound prompt. Under
+below): messages, the player's options, plinko slots, the category and the sound prompt. Under
 the category it always says whether the puzzle is an **ENGLISH PUZZLE / ACERTIJO EN INGLÉS** or a **SPANISH PUZZLE /
 ACERTIJO EN ESPAÑOL**. *Next/Random puzzle* picks from both languages. The host controls stay in English. Player
 names, puzzle text and hints are shown exactly as typed; the category is translated when it's one of the built-in

@@ -15,7 +15,7 @@
 
   // ---------- language: always Spanglish (both languages, English first). The server sends game text already combined; these are the page's own words.
   const UI = {
-    today: ['PUZZLES TODAY', 'ACERTIJOS HOY'], bank: ['BANK', 'BANCO'], spinning: ['DROPPING...', 'CAYENDO...'], time: ['TIME!', '¡TIEMPO!'],
+    today: ['PUZZLES TODAY', 'ACERTIJOS HOY'], spinning: ['DROPPING...', 'CAYENDO...'], time: ['TIME!', '¡TIEMPO!'],
     gate: ['Click anywhere to enable sound', 'Haz clic para activar el sonido'],
   };
   const tr = (key, sep) => UI[key][0] + sep + UI[key][1];
@@ -266,7 +266,7 @@
     el.className = st.players.length > 3 ? 'two' : '';
     el.innerHTML = st.players.map((p, i) =>
       `<div class="pl c${i % 6}${i === st.turn && !['signup', 'idle', 'round_over'].includes(st.phase) ? ' active' : ''}">` +
-      `<div class="id"><div class="name">${esc(p.name)}</div><div class="total">${tr('bank', ' / ')} ${pts(p.total)} PTS</div></div>` +
+      `<div class="id"><div class="name">${esc(p.name)}</div></div>` +
       `<div class="round">${pts(p.round)}</div></div>`).join('');
   }
 
