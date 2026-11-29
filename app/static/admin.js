@@ -145,6 +145,12 @@
 
   $('b-addplayer').onclick = async () => { if (await act('add_player', { name: $('newname').value })) $('newname').value = ''; };
   $('newname').onkeydown = (e) => { if (e.key === 'Enter') $('b-addplayer').click(); };
+  $('b-newgame').onclick = () => {
+    const b = $('b-newgame');
+    if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'New game'; act('new_game'); return; }
+    b.dataset.armed = 1; b.textContent = 'Delete all players? Click again';
+    setTimeout(() => { b.textContent = 'New game'; delete b.dataset.armed; }, 3000);
+  };
   $('b-resetscores').onclick = () => act('reset_scores');
   $('players').onchange = (e) => {
     const row = e.target.closest('.prow'); if (!row) return;

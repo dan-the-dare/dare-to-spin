@@ -248,6 +248,16 @@ class Game:
     def reset_puzzles_today(self):
         self.s["today"] = {"date": "", "n": 0}
 
+    def new_game(self):
+        """Start over: drop every player, zero the puzzle counter, back to the signup screen."""
+        keep = {k: self.s[k] for k in ("settings", "wedges", "events", "seq", "spin_seq", "act_seq", "used")}
+        self.s = {**fresh_state(), **keep}
+        self.s["spin_ends_at"] = 0.0
+        self._undo.clear()
+        self._timer_sig = None
+        self.s["act_seq"] += 1
+        self._say("signup_msg")
+
     def _next_player(self):
         self.s["turn"] = (self.s["turn"] + 1) % len(self.s["players"])
         self.s["chain"] = False
