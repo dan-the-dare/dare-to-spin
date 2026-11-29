@@ -97,8 +97,8 @@ robot walks on, pokes a tile and leaves, without changing the game. Keep the dis
 window can stop animations; the game now keeps going anyway, but the picture won't update).
 
 **The robot:** a small, clumsy robot walks on and taps each correct letter to reveal it (in whatever order it
-feels like). It sometimes taps the wrong tile first, trips, or drops a bolt. About 1 appearance in 20 it wears a
-"send a heart me!" sash and hangs around for a couple of seconds. It only appears when letters are revealed, and
+feels like). It sometimes taps the wrong tile first, trips, or drops a bolt. About 1 appearance in 10 it wears a
+sash (cycling "collect daily heart me!", "follow plz!", "tap tap tap!", "share the live!") and hangs around for a couple of seconds. It only appears when letters are revealed, and
 a solve just flips the board without it. To preview: add `?sash=1` (always sash) or `?sash=0` (never) to the
 display URL.
 

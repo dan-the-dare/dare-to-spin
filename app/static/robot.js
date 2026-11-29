@@ -3,13 +3,14 @@
  * Robot.tap(tileEl, onContact, allTileEls) -> Promise   (onContact runs at the moment of the tap)
  * Robot.leave() -> Promise                               (walks off when there is nothing left to do)
  *
- * About 1 appearance in 20 it wears a sash ("send a heart me!"). Debug: ?sash=1 always, ?sash=0 never.
+ * About 1 appearance in 10 it wears a sash, cycling through SASH_TEXTS. Debug: ?sash=1 always, ?sash=0 never.
  */
 const Robot = (() => {
   const stage = document.getElementById('stage');
   const FORCE = new URLSearchParams(location.search).get('sash');
-  const SASH_ODDS = 1 / 20;
-  const SASH_TEXT = 'send a heart me!';
+  const SASH_ODDS = 1 / 10;
+  const SASH_TEXTS = ['collect daily heart me!', 'follow plz!', 'tap tap tap!', 'share the live!'];
+  let sashIdx = 0;
   const OOPS = ['oops!', 'wrong one!', 'bzzt?', 'my bad!', 'whoops', 'this one?'];
   const HAPPY = ['beep!', 'got it!', 'ta-da!', 'boop', 'easy!', 'bzzzt-yes!'];
 
@@ -46,8 +47,8 @@ const Robot = (() => {
   </g>
   <g id="rb-sash" display="none" transform="rotate(-14 50 94)">
     <rect x="-60" y="79" width="220" height="32" rx="5" fill="#e8354f" stroke="#7a1022" stroke-width="2.5"/>
-    <text x="50" y="102" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="20"
-          fill="#fff" textLength="196" lengthAdjust="spacingAndGlyphs">${SASH_TEXT}</text>
+    <text id="rb-sash-text" x="50" y="102" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="20"
+          fill="#fff" textLength="196" lengthAdjust="spacingAndGlyphs"></text>
   </g>
 </svg>
 <div id="rb-bubble"></div>`;
@@ -129,6 +130,7 @@ const Robot = (() => {
     S = wearing ? 0.8 : 0.6;
     el.style.width = 100 * S + 'px';
     el.style.height = 130 * S + 'px';
+    if (wearing) $('rb-sash-text').textContent = SASH_TEXTS[sashIdx++ % SASH_TEXTS.length];
     sashEl.setAttribute('display', wearing ? 'inline' : 'none');
     setArm(REST.len, REST.ang);
     el.style.transition = 'none';
