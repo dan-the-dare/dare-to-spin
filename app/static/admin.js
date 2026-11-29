@@ -33,7 +33,8 @@
       round_over: 'Round over - next puzzle?' }[s.phase];
     $('turnline').textContent = (p && s.phase !== 'idle' && s.phase !== 'signup' ? `${p.name}: ` : '') + (spinning ? 'puck dropping…' : label);
     $('hintline').textContent = s.puzzle_id ? `${s.category}${s.full_hint ? ' - hint: ' + s.full_hint : ''}` : '';
-    $('answer').textContent = s.phrase || '';
+    // hide the answer so the host can play too; reveal it only when judging a solve (or once the round is over)
+    $('answer').textContent = s.phase === 'solving' || s.phase === 'round_over' ? s.phrase || '' : '';
 
     const live = !['signup', 'idle', 'round_over'].includes(s.phase);
     const inTurn = (s.phase === 'turn' || (s.phase === 'consonant' && s.chain)) && !spinning;
