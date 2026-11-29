@@ -246,6 +246,9 @@ class Game:
         d = self.s["today"]
         return d["n"] if d.get("date") == self._today() else 0
 
+    def reset_puzzles_today(self):
+        self.s["today"] = {"date": "", "n": 0}
+
     def _next_player(self):
         self.s["turn"] = (self.s["turn"] + 1) % len(self.s["players"])
         self.s["chain"] = False

@@ -46,7 +46,8 @@
     $('b-fundone').disabled = spinning;
     $('b-cancel').disabled = !(s.phase === 'vowel' || s.phase === 'solving');
     $('b-pass').disabled = !live;
-    $('todayline').textContent = `Puzzles done today: ${s.puzzles_today}`;
+    $('todaytxt').textContent = `Puzzles done today: ${s.puzzles_today}`;
+    $('b-resettoday').disabled = !s.puzzles_today;
     $('b-pausetimer').textContent = s.timer_frozen ? '▶ Resume timer' : '⏸ Pause timer';
     $('b-pausetimer').disabled = !s.settings.turn_timer;
     $('b-undo').disabled = !s.can_undo;
@@ -128,6 +129,12 @@
   $('b-next').onclick = () => act('new_puzzle');
   $('b-random').onclick = () => act('new_puzzle', { random: true });
   $('b-showhint').onclick = () => act('show_hint', { visible: !S.hint_visible });
+  $('b-resettoday').onclick = () => {
+    const b = $('b-resettoday');
+    if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'Reset'; act('reset_puzzles_today'); return; }
+    b.dataset.armed = 1; b.textContent = 'Click again to confirm';
+    setTimeout(() => { b.textContent = 'Reset'; delete b.dataset.armed; }, 3000);
+  };
   $('b-reveal').onclick = () => act('reveal_all');
   $('keypad').onclick = (e) => { const b = e.target.closest('button'); if (b) act('guess', { letter: b.dataset.l }); };
   document.addEventListener('keydown', (e) => {

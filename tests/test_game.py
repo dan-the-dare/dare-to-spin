@@ -1144,3 +1144,13 @@ def test_starting_player_rotates_through_everyone_even_when_players_join_late(tm
         g.new_puzzle({"id": f"q{i}", "phrase": "HELLO WORLD"})
         starts.append(g.s["turn"])
     assert starts == [0, 1, 2, 3, 0, 1, 2]
+
+
+def test_reset_puzzles_today_zeroes_the_counter(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    post(c, type="add_player", name="Ann")
+    post(c, type="new_puzzle")
+    post(c, type="reveal_all")
+    assert c.get("/api/state").json()["puzzles_today"] == 1
+    post(c, type="reset_puzzles_today")
+    assert c.get("/api/state").json()["puzzles_today"] == 0
