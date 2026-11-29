@@ -1129,3 +1129,18 @@ def test_undo_goes_back_out_of_a_streak():
     spin(g, 1); g.guess("L")
     g.undo()
     assert g.s["phase"] == "consonant" and not g.s["chain"] and g.player["round"] == 0
+
+
+def test_starting_player_rotates_through_everyone_even_when_players_join_late(tmp_path=None):
+    g = Game()
+    for n in "ABC":
+        g.add_player(n)
+    starts = []
+    for i in range(3):
+        g.new_puzzle({"id": f"p{i}", "phrase": "HELLO WORLD"})
+        starts.append(g.s["turn"])
+    g.add_player("D")
+    for i in range(4):
+        g.new_puzzle({"id": f"q{i}", "phrase": "HELLO WORLD"})
+        starts.append(g.s["turn"])
+    assert starts == [0, 1, 2, 3, 0, 1, 2]

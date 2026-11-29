@@ -146,6 +146,7 @@ def fresh_state() -> dict:
     return {
         "players": [],
         "turn": 0,
+        "starter": 0,  # who spun first this puzzle; the next puzzle starts with the player after them
         "phase": "signup",  # signup (first game, waiting for volunteers) | idle | turn | consonant | vowel | solving | round_over
         "round": 0,
         "puzzle": None,  # {id, category, hint, lang, phrase, grid}
@@ -360,7 +361,11 @@ class Game:
         s["phase"] = "turn"
         for p in s["players"]:
             p["round"] = 0
-        s["turn"] = (s["round"] - 1) % len(s["players"])
+        # Rotate from the previous starter, not from the round number: the player count changes as people
+        # join or leave, and round-based maths then skips whoever joined last.
+        n = len(s["players"])
+        s["starter"] = 0 if s["round"] <= 1 else (s.get("starter", 0) + 1) % n
+        s["turn"] = s["starter"]
         self._say("spin_prompt", name=self.player["name"])
         self._event("new_puzzle")
 
