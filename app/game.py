@@ -72,7 +72,7 @@ def parse_wedges(spec) -> list[dict]:
         if not t:
             continue
         if t.startswith("BANK"):
-            out.append({"type": "bankrupt", "label": "BANKRUPT", "value": 0})
+            out.append({"type": "bankrupt", "label": "LOSE IT ALL", "value": 0})
         elif t.startswith("LOSE"):
             out.append({"type": "lose", "label": "LOSE A TURN", "value": 0})
         elif t.startswith("FREE"):

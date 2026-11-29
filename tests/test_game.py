@@ -539,7 +539,7 @@ def test_always_spanglish_with_no_language_setting():
     st = g.public_state()
     assert st["message"] == "Ann, drop the puck!\n¡Ann, suelta la ficha!"
     assert st["choices"]["options"][0]["label"].split("\n") == ["DROP", "SOLTAR"]
-    assert next(w for w in st["wedges"] if w["type"] == "bankrupt")["label"] == "BANKRUPT\nBANCARROTA"
+    assert next(w for w in st["wedges"] if w["type"] == "bankrupt")["label"] == "LOSE IT ALL\nPIERDES TODO"
     spin(g, 0)
     g.guess("L")
     assert g.s["message"] == "3 Ls! Ann earns 1500 pts\n¡3 L! Ann gana 1500 pts"
