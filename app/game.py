@@ -777,6 +777,7 @@ class Game:
             "puzzle_id": p["id"] if p else None,
             "category": i18n.category_label(p["category"], self.lang) if p else "",
             "hint": p["hint"] if p and s["hint_visible"] else "",
+            "puzzle_lang": p.get("lang", "en") if p else "en",
             "hint_tag": i18n.hint_tag(p.get("lang", "en"), self.lang) if p else "",
             "signup": self._signup_view() if s["phase"] == "signup" else None,
             "board": self._board(),

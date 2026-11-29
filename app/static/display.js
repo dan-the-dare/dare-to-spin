@@ -339,7 +339,7 @@
       `<div class="lt${VOWELS.includes(l) ? ' v' : ''}" data-l="${l}">${l}</div>`).join('');
   }
   function renderLetters(st) {
-    buildLetters(true);
+    buildLetters(st.puzzle_lang === 'es');
     // while a letter is being called: glow the ones that can be picked, grey out the rest that are still in play
     const calling = st.phase === 'consonant' || st.phase === 'vowel';
     lettersEl.querySelectorAll('.lt').forEach((e) => {
