@@ -4,13 +4,24 @@
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
 
-  // ---------- scale the 720x768 game panel to fill the window (any window of that shape fits it exactly)
+  // ---------- scale the 720x768 game panel to fill the window with no black bars: first try to resize the
+  // window to the panel's shape (works in the display.bat app window), then scale to cover, cropping any sliver left over
   function fit() {
-    const s = Math.min(innerWidth / 720, innerHeight / 768);
+    const s = Math.max(innerWidth / 720, innerHeight / 768);
     stage.style.transform = `scale(${s})`;
     stage.style.left = (innerWidth - 720 * s) / 2 + 'px';
     stage.style.top = (innerHeight - 768 * s) / 2 + 'px';
   }
+  let snapTimer;
+  function snap() {
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => {
+      if (window.parent !== window) return;                 // the admin preview is an iframe; leave it alone
+      const dh = Math.round(innerWidth * 768 / 720) - innerHeight;
+      if (Math.abs(dh) > 1) try { resizeBy(0, dh); } catch (e) {}
+    }, 250);
+  }
+  addEventListener('resize', snap); snap();
   addEventListener('resize', fit); fit();
 
   // ---------- language: always Spanglish (both languages, English first). The server sends game text already combined; these are the page's own words.
