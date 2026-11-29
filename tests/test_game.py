@@ -695,7 +695,7 @@ def test_tech_tiktok_pack_imports_cleanly(tmp_path):
 
 
 # ---------------------------------------------------------------- fun spaces
-FUN_WHEEL = "500, KARAOKE, PINBALL, RECESS, TRUTH, 1000"  # indexes 0..5
+FUN_WHEEL = "500, KARAOKE, 600, RECESS, TRUTH, 1000"  # indexes 0..5
 
 
 def fun_game(**kw):
@@ -705,17 +705,18 @@ def fun_game(**kw):
 
 
 def test_parse_fun_wedges_and_aliases():
-    w = parse_wedges("500, KARAOKE, pinball, Recess, truth, 600")
-    assert [x["type"] for x in w] == ["cash", "karaoke", "pinball", "recess", "truth", "cash"]
-    assert [x["type"] for x in parse_wedges("500, pinball, recreo, verdad, karaoke, 700")][1:4] == ["pinball", "recess", "truth"]
+    w = parse_wedges("500, KARAOKE, 600, Recess, truth, 600")
+    assert [x["type"] for x in w] == ["cash", "karaoke", "cash", "recess", "truth", "cash"]
+    assert [x["type"] for x in parse_wedges("500, recreo, verdad, karaoke, 700")][1:4] == ["recess", "truth", "karaoke"]
+    assert parse_wedges("500, pinball, 600, 700")[1]["value"] == 750  # retired space -> points
 
 
-def test_default_wheel_has_the_four_fun_spaces_spread_out():
+def test_default_wheel_has_the_three_fun_spaces_spread_out():
     from app.game import DEFAULT_WEDGE_TEXT
     w = parse_wedges(DEFAULT_WEDGE_TEXT)
     assert len(w) == 16
-    fun = [i for i, x in enumerate(w) if x["type"] in ("karaoke", "pinball", "recess", "truth")]
-    assert sorted(w[i]["type"] for i in fun) == ["karaoke", "pinball", "recess", "truth"]
+    fun = [i for i, x in enumerate(w) if x["type"] in ("karaoke", "recess", "truth")]
+    assert sorted(w[i]["type"] for i in fun) == ["karaoke", "recess", "truth"]
     assert all(b - a >= 2 for a, b in zip(fun, fun[1:]))
 
 
@@ -724,7 +725,7 @@ def test_landing_on_a_fun_space_waits_for_the_host():
     spin(g, 1)  # KARAOKE
     assert g.s["phase"] == "fun" and g.player["name"] == "Ann"
     pub = g.public_state()
-    assert pub["fun"]["kind"] == "karaoke" and "ANN" in pub["fun"]["who"] and "30 seconds" in pub["fun"]["sub"]
+    assert pub["fun"]["kind"] == "karaoke" and "ANN" in pub["fun"]["who"] and pub["fun"]["countdown"]["seconds"] == 90
     assert g.s["events"][-1] == {**g.s["events"][-1], "type": "fun", "kind": "karaoke"}
     assert "KARAOKE" in g.s["message"]
     # nothing else can happen while it waits
@@ -738,18 +739,18 @@ def test_landing_on_a_fun_space_waits_for_the_host():
 def test_each_fun_space_has_its_own_card():
     g = fun_game()
     seen = {}
-    for idx in (1, 2, 3, 4):
+    for idx in (1, 3, 4):
         g.s["phase"] = "turn"
         spin(g, idx)
         seen[g.public_state()["fun"]["kind"]] = g.public_state()["fun"]["title"]
-    assert seen == {"karaoke": "KARAOKE!\n¡KARAOKE!", "pinball": "PINBALL!\n¡PINBALL!", "recess": "RECESS!\n¡RECREO!",
+    assert seen == {"karaoke": "KARAOKE!\n¡KARAOKE!", "recess": "RECESS!\n¡RECREO!",
                     "truth": "TRUTH!\n¡VERDAD!"}
-    assert g.admin_state()["fun_note"] == "Tell a true fact about yourself."
+    assert g.admin_state()["fun_note"] == "The player tells a true fact about themselves."
 
 
 def test_host_must_continue_and_the_same_player_spins_again():
     g = fun_game()
-    spin(g, 2)  # PINBALL
+    spin(g, 3)  # RECESS
     g.fun_done()
     assert g.s["phase"] == "turn" and g.player["name"] == "Ann"  # keeps the turn
     assert g.public_state()["fun"] is None
@@ -785,7 +786,7 @@ def test_fun_space_options_panel_and_both_languages():
     assert c["who"] == "Ann" and c["options"][0]["state"] == "info" and "WAITING FOR THE HOST" in c["options"][0]["label"]
     pub = g.public_state()
     assert pub["fun"]["title"] == "RECESS!\n¡RECREO!" and "CAYÓ EN" in pub["fun"]["who"]
-    assert [w["label"] for w in pub["wedges"]][1:5] == ["KARAOKE", "PINBALL", "RECESS\nRECREO", "TRUTH\nVERDAD"]
+    assert [w["label"] for w in pub["wedges"]][1:5] == ["KARAOKE", "600", "RECESS\nRECREO", "TRUTH\nVERDAD"]
 
 
 def test_set_turn_cancels_a_waiting_fun_space():

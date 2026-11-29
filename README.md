@@ -56,9 +56,9 @@ twice or echo, use headphones.
      without dropping again (or drop, buy a vowel or solve instead). A wrong letter passes the turn.
    - **Buy vowel** (250 points) → click the vowel.
    - **Solve** → then **Correct** / **Incorrect** (you judge the spelling).
-5. Bankrupt, Lose a Turn and Free Play slots are handled automatically. The board also has four **fun spaces**:
-   **KARAOKE** (you sing for 30 seconds), **PINBALL** (you play 2 minutes of pinball), **RECESS** (2-minute break,
-   you play music) and **TRUTH** (you tell a true fact about yourself). When one comes up, a big card covers the
+5. Bankrupt, Lose a Turn and Free Play slots are handled automatically. The board also has three **fun spaces**:
+   **KARAOKE** (the player sings for 1:30, with a timer on the display), **RECESS** (2-minute break,
+   you play music) and **TRUTH** (the player tells a true fact about themselves). When one comes up, a big card covers the
    board, the game waits, and the player keeps their turn. Nothing happens until you click **Done - continue
    the game** on the admin page, and then the same player drops again.
    **Undo** reverses the last step,

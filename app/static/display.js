@@ -59,7 +59,6 @@
     if (w.type === 'lose') return ['#f4f4f4', '#111'];
     if (w.type === 'free') return ['#8a3ffc', '#fff'];
     if (w.type === 'karaoke') return ['#c2185b', '#fff'];
-    if (w.type === 'pinball') return ['#00897b', '#fff'];
     if (w.type === 'recess') return ['#4fc3f7', '#06283d'];
     if (w.type === 'truth') return ['#3f2b96', '#fff'];
     const c = PALETTE[i % PALETTE.length];
@@ -301,7 +300,7 @@
     suEl.querySelector('.sc').innerHTML = two(f.count);
   }
 
-  // ---------- fun space card (karaoke / pinball / recess / truth): stays up until the host continues
+  // ---------- fun space card (karaoke / recess / truth): stays up until the host continues
   const funEl = $('fun'), fcEl = funEl.querySelector('.fc');
   let FC = null;                                // recess countdown (the host still has to continue by hand)
   function tickRecess(now) {

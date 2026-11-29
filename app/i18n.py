@@ -47,18 +47,15 @@ TEXT = {
     "no_players": ("No players left - add a player to continue", "No quedan jugadores - agrega uno para continuar"),
     # fun spaces: the host does something, then continues the game by hand
     "fun_karaoke": ("{name} landed on KARAOKE! Time to sing!", "¡{name} cayó en KARAOKE! ¡A cantar!"),
-    "fun_pinball": ("{name} landed on PINBALL! Time to play", "¡{name} cayó en PINBALL! ¡A jugar!"),
     "fun_recess": ("{name} landed on RECESS! Break time", "¡{name} cayó en RECREO! ¡Hora de descansar!"),
     "fun_truth": ("{name} landed on TRUTH! Here comes a true fact", "¡{name} cayó en VERDAD! Aquí va un dato real"),
     "card_landed": ("{name} LANDED ON", "{name} CAYÓ EN"),
     "card_karaoke": ("KARAOKE!", "¡KARAOKE!"),
-    "card_karaoke_sub": ("The host sings for 30 seconds", "El anfitrión canta durante 30 segundos"),
-    "card_pinball": ("PINBALL!", "¡PINBALL!"),
-    "card_pinball_sub": ("The host plays 2 minutes of pinball", "El anfitrión juega 2 minutos de pinball"),
+    "card_karaoke_sub": ("Sing for 1:30 - the clock is on", "¡A cantar durante 1:30!"),
     "card_recess": ("RECESS!", "¡RECREO!"),
     "card_recess_sub": ("2-minute break - music time", "Descanso de 2 minutos - ¡a poner música!"),
     "card_truth": ("TRUTH!", "¡VERDAD!"),
-    "card_truth_sub": ("A true fact about the host", "Un dato real sobre el anfitrión"),
+    "card_truth_sub": ("Tell a true fact about yourself", "Cuenta un dato real sobre ti"),
     "c_fun": ("WAITING FOR THE HOST", "ESPERANDO AL ANFITRIÓN"),
     # the "your options" panel
     "c_wait": ("WAITING FOR A PUZZLE", "ESPERANDO UN ACERTIJO"),
@@ -76,7 +73,6 @@ TEXT = {
     "w_lose": ("LOSE A TURN", "PIERDE TURNO"),
     "w_free": ("FREE PLAY", "JUEGO LIBRE"),
     "w_karaoke": ("KARAOKE", "KARAOKE"),
-    "w_pinball": ("PINBALL", "PINBALL"),
     "w_recess": ("RECESS", "RECREO"),
     "w_truth": ("TRUTH", "VERDAD"),
     # hint line: which language the puzzle is in (shown in Spanglish mode)
@@ -126,7 +122,7 @@ def render(parts, lang: str) -> str:
 
 def wedge_label(wedge: dict, lang: str) -> str:
     key = {"bankrupt": "w_bankrupt", "lose": "w_lose", "free": "w_free", "karaoke": "w_karaoke",
-           "pinball": "w_pinball", "recess": "w_recess", "truth": "w_truth"}.get(wedge["type"])
+           "recess": "w_recess", "truth": "w_truth"}.get(wedge["type"])
     return t(key, lang) if key else wedge["label"]
 
 

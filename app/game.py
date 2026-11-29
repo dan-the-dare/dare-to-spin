@@ -19,21 +19,20 @@ TIMEOUT_GRACE_SECONDS = 2  # breathing room after a timed-out turn before the ne
 MAX_TURN_SECONDS = 300
 SIGNUP_PLAYERS = 3  # volunteers needed before the first game
 WAIT_PHASES = ("turn", "consonant", "vowel")  # phases where the host is waiting on the current player
-# "fun" slots: the host does something (sing, play pinball, take a break, share a fact), then continues by hand
-FUN_KINDS = ("karaoke", "pinball", "recess", "truth")
-RECESS_SECONDS = 120  # the recess break; the host continues by hand even after it runs out
-FUN_ICONS = {"karaoke": "\U0001F3A4", "pinball": "\U0001F3AF", "recess": "\U0001F3B6", "truth": "\U0001F4A1"}
+# "fun" slots: the host does something (sing, take a break, share a fact), then continues by hand
+FUN_KINDS = ("karaoke", "recess", "truth")
+FUN_SECONDS = {"recess": 120, "karaoke": 90}  # on-screen countdowns; the host continues by hand even after they run out
+FUN_ICONS = {"karaoke": "\U0001F3A4", "recess": "\U0001F3B6", "truth": "\U0001F4A1"}
 FUN_HOST_NOTES = {  # shown to the host on the admin page
-    "karaoke": "Sing a song for 30 seconds.",
-    "pinball": "Play 2 minutes of pinball. Continue when you are done.",
+    "karaoke": "The player sings a song for 1:30. The timer is on screen; continue when it ends.",
     "recess": "2-minute break - play some music. The timer is on screen; continue when it ends.",
-    "truth": "Tell a true fact about yourself.",
+    "truth": "The player tells a true fact about themselves.",
 }
 ROW_WIDTHS = [12, 14, 14, 12]
 _LAYOUTS = [[1], [1, 2], [1, 2, 3], [0, 1, 2], [0, 1, 2, 3]]
 
 DEFAULT_WEDGE_TEXT = (
-    "900, BANKRUPT, 600, KARAOKE, 500, LOSE, 800, PINBALL, 700, FREE, 650, RECESS, "
+    "900, BANKRUPT, 600, KARAOKE, 500, LOSE, 800, 750, 700, FREE, 650, RECESS, "
     "2500, BANKRUPT, 550, TRUTH"
 )
 
@@ -79,8 +78,8 @@ def parse_wedges(spec) -> list[dict]:
             out.append({"type": "free", "label": "FREE PLAY", "value": FREE_PLAY_VALUE})
         elif t.startswith("KARAOKE"):
             out.append({"type": "karaoke", "label": "KARAOKE", "value": 0})
-        elif t.startswith("PINBALL"):
-            out.append({"type": "pinball", "label": "PINBALL", "value": 0})
+        elif t.startswith("PINBALL"):  # retired space: boards saved with it get a plain points slot
+            out.append({"type": "cash", "label": "750", "value": 750})
         elif t.startswith(("RECESS", "RECREO")):
             out.append({"type": "recess", "label": "RECESS", "value": 0})
         elif t.startswith(("TRUTH", "VERDAD")):
@@ -162,7 +161,7 @@ def fresh_state() -> dict:
         "spin_ends_at": 0.0,
         "events": [],
         "seq": 0,
-        "recess_start": None,  # when the recess countdown began
+        "recess_start": None,  # when the fun-space countdown (recess / karaoke) began
         "fun": None,  # which fun space the puck landed on (only meaningful while phase == "fun")
         "act_seq": 0,  # bumped by every state-changing action (a new action restarts the turn timer)
         "idle_timeouts": 0,  # consecutive turns lost to the timer with no host/player action in between
@@ -425,7 +424,7 @@ class Game:
         elif w["type"] in FUN_KINDS:
             s["phase"] = "fun"  # waits for the host: nothing else can happen until they continue
             s["fun"] = w["type"]
-            s["recess_start"] = self.now() if w["type"] == "recess" else None
+            s["recess_start"] = self.now() if w["type"] in FUN_SECONDS else None
             self._say("fun_" + w["type"], name=name)
             self._event("fun", kind=w["type"])
         elif w["type"] == "bankrupt":
@@ -819,9 +818,10 @@ class Game:
             return None
         kind, lang = s["fun"], self.lang
         countdown = None
-        if kind == "recess" and s.get("recess_start") is not None:
-            countdown = {"id": int(s["recess_start"] * 1000), "seconds": RECESS_SECONDS,
-                         "left": round(max(0.0, s["recess_start"] + RECESS_SECONDS - self.now()), 2)}
+        if kind in FUN_SECONDS and s.get("recess_start") is not None:
+            total = FUN_SECONDS[kind]
+            countdown = {"id": int(s["recess_start"] * 1000), "seconds": total,
+                         "left": round(max(0.0, s["recess_start"] + total - self.now()), 2)}
         return {
             "countdown": countdown,
             "kind": kind,
